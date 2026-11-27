@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+
+/* One small palette: warm greys, one green accent, red only for danger. */
+:root {
+  --bg: #f7f6f3;
+  --panel: #ffffff;
+  --ink: #1d1c1a;
+  --muted: #6d6b66;
+  --faint: #a19f99;
+  --line: #e6e4df;
+  --hover: #f0eee9;
+  --accent: #1f6f5c;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f0ec;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141412;
+    --panel: #1b1b19;
+    --ink: #ecebe6;
+    --muted: #a09e98;
+    --faint: #6f6d68;
+    --line: #2d2c29;
+    --hover: #242421;
+    --accent: #5fb89f;
+    --accent-ink: #0f1f1a;
+    --accent-soft: #1d2f29;
+    --danger: #f0786b;
+    --danger-soft: #3a1d1a;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

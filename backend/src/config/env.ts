@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  PORT: z.coerce.number().default(4800),
+  NODE_ENV: z.string().default('development'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required (see .env.example)'),
+
+  /** MDS auth API base including /api/v1. */
+  MDS_AUTH_URL: z.string().default('https://dev-api.mgdh.in/order/api/v1/auth'),
+  AUTH_CLIENT_ID: z.string().default('drive'),
+  BOOTSTRAP_ADMIN_PHONES: z.string().default(''),
+  /** A validated MDS session is trusted this long before asking MDS again. */
+  SESSION_CACHE_SECONDS: z.coerce.number().default(300),
+  /** If MDS can't be reached, sessions validated within this window keep working. */
+  SESSION_GRACE_MINUTES: z.coerce.number().default(30),
+
+  /** Empty = files are kept on this computer in LOCAL_STORAGE_DIR. */
+  S3_ENDPOINT: z.string().default(''),
+  S3_BUCKET: z.string().default('drive'),
+  S3_ACCESS_KEY: z.string().default(''),
+  S3_SECRET_KEY: z.string().default(''),
+  S3_REGION: z.string().default('us-east-1'),
+  LOCAL_STORAGE_DIR: z.string().default('./data/files'),
+
+  MAX_UPLOAD_MB: z.coerce.number().default(1024),
+  TRASH_DAYS: z.coerce.number().default(30),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Bad settings in .env:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;

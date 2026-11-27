@@ -1,0 +1,54 @@
+import { desc, eq, ilike, or, and } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { normalizePhone } from '../auth/mds';
+import { db } from '../db';
+import { users } from '../db/schema';
+import { requireAdmin } from '../middlewares/auth';
+import { badRequest, notFound, ok } from '../utils/response';
+import { parseBody } from '../utils/validate';
+import { publicUser } from './auth';
+
+export const userRoutes = new Hono();
+
+/** People to share with: active users matching a name or phone. */
+userRoutes.get('/users/search', async (c) => {
+  const q = (c.req.query('q') ?? '').trim();
+  if (q.length < 2) return ok(c, []);
+  const term = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  const rows = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.active, true), or(ilike(users.name, term), ilike(users.phone, term), ilike(users.email, term))))
+    .limit(10);
+  return ok(c, rows.filter((u) => u.id !== c.get('user').id).map(publicUser));
+});
+
+// ---------- admin ----------
+
+userRoutes.get('/admin/users', requireAdmin, async (c) => {
+  const rows = await db.select().from(users).orderBy(desc(users.lastLoginAt), users.name);
+  return ok(c, rows.map((u) => ({ ...publicUser(u), active: u.active, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt })));
+});
+
+/** Add someone by phone before their first sign-in, so files can be shared with them now. */
+const addBody = z.object({ phone: z.string().min(10), name: z.string().max(80).default(''), role: z.enum(['admin', 'user']).default('user') });
+userRoutes.post('/admin/users', requireAdmin, async (c) => {
+  const b = await parseBody(c, addBody);
+  const phone = normalizePhone(b.phone);
+  if (!phone || phone.length < 10) throw badRequest('Enter a valid mobile number');
+  const [exists] = await db.select().from(users).where(eq(users.phone, phone));
+  if (exists) throw badRequest('This phone is already added');
+  const [u] = await db.insert(users).values({ phone, name: b.name.trim() || phone, role: b.role }).returning();
+  return ok(c, publicUser(u!), 201);
+});
+
+const patchBody = z.object({ role: z.enum(['admin', 'user']).optional(), active: z.boolean().optional(), name: z.string().max(80).optional() });
+userRoutes.patch('/admin/users/:id', requireAdmin, async (c) => {
+  const b = await parseBody(c, patchBody);
+  const id = c.req.param('id');
+  if (id === c.get('user').id && (b.role === 'user' || b.active === false)) throw badRequest('You cannot remove your own admin access');
+  const [u] = await db.update(users).set(b).where(eq(users.id, id)).returning();
+  if (!u) throw notFound('User');
+  return ok(c, publicUser(u));
+});

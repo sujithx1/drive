@@ -1,0 +1,21 @@
+import { File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation, type LucideIcon } from 'lucide-react';
+import type { Item } from '../api/drive';
+
+/** One quiet colour per kind of file, so a list is easy to scan. */
+const kinds: { test: RegExp; icon: LucideIcon; color: string }[] = [
+  { test: /^image\//, icon: FileImage, color: '#b4536b' },
+  { test: /^video\//, icon: FileVideo, color: '#7a5bb5' },
+  { test: /^audio\//, icon: FileAudio, color: '#a8641d' },
+  { test: /pdf/, icon: FileText, color: '#c2412d' },
+  { test: /(spreadsheet|excel|csv)/, icon: FileSpreadsheet, color: '#2f7d4f' },
+  { test: /(presentation|powerpoint)/, icon: Presentation, color: '#c26a1b' },
+  { test: /(zip|compressed|tar|rar|7z)/, icon: FileArchive, color: '#6d6b66' },
+  { test: /(word|document|^text\/)/, icon: FileText, color: '#3567b0' },
+];
+
+export function FileIcon({ item, size = 18 }: { item: Pick<Item, 'type' | 'mimeType'>; size?: number }) {
+  if (item.type === 'folder') return <Folder size={size} className="shrink-0" fill="#d9b25a" stroke="#b08a35" strokeWidth={1.5} />;
+  const k = kinds.find((k) => k.test.test(item.mimeType ?? ''));
+  const Icon = k?.icon ?? File;
+  return <Icon size={size} className="shrink-0" style={{ color: k?.color ?? 'var(--muted)' }} strokeWidth={1.75} />;
+}

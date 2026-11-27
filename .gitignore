@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Uploaded files when SeaweedFS is not configured (backend/data/files)
+backend/data
+# Data of the optional containers in backend/docker-container
+backend/docker-container/*/data

@@ -1,0 +1,69 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import { logger } from 'hono/logger';
+import { env } from './config/env';
+import { pg } from './db';
+import { authMiddleware, SESSION_HEADER } from './middlewares/auth';
+import { authRoutes } from './routes/auth';
+import { driveRoutes } from './routes/drive';
+import { fileRoutes } from './routes/files';
+import { userRoutes } from './routes/users';
+import { purgeOldTrash } from './services/drive';
+import { storage } from './storage';
+import { AppError, fail, ok } from './utils/response';
+
+export const app = new Hono();
+
+app.use('*', logger());
+app.use(
+  '*',
+  cors({
+    // The session travels in a header, so any web app address may call the API.
+    origin: (origin) => origin,
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', SESSION_HEADER, 'X-File-Name'],
+    maxAge: 86400,
+  }),
+);
+
+const api = new Hono();
+
+api.get('/health', async (c) => {
+  const [db, files] = await Promise.all([
+    pg`select 1`.then(() => true).catch(() => false),
+    storage.ping().catch(() => false),
+  ]);
+  return c.json({ ok: db && files, data: { db, storage: storage.kind, storageOk: files } }, db && files ? 200 : 503);
+});
+api.route('/', authRoutes);
+api.route('/', fileRoutes);
+
+const signedIn = new Hono();
+signedIn.use('*', authMiddleware);
+signedIn.route('/', driveRoutes);
+signedIn.route('/', userRoutes);
+api.route('/', signedIn);
+
+app.route('/api/v1', api);
+app.get('/', (c) => ok(c, { name: 'Drive API', docs: '/api/v1/health' }));
+
+app.onError((err, c) => {
+  if (err instanceof AppError) return fail(c, err.status, err.code, err.message);
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error(err);
+  return fail(c, 500, 'SERVER_ERROR', 'Something went wrong on the server');
+});
+app.notFound((c) => fail(c, 404, 'NOT_FOUND', 'No such endpoint'));
+
+if (import.meta.main) {
+  // Old trash is removed every hour (and once shortly after start).
+  const sweep = () => purgeOldTrash().then((n) => n && console.log(`Removed ${n} old item(s) from the trash`)).catch((e) => console.error('trash sweep failed', e));
+  setTimeout(sweep, 30_000);
+  setInterval(sweep, 60 * 60_000);
+  console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR})`);
+}
+
+export default import.meta.main
+  ? { port: env.PORT, fetch: app.fetch, idleTimeout: 0, maxRequestBodySize: env.MAX_UPLOAD_MB * 1024 * 1024 + 1024 * 1024 }
+  : undefined;

@@ -1,0 +1,36 @@
+# Postgres for Drive — OPTIONAL.
+#
+# Use it when:
+#   - you develop on your own computer and have no Postgres yet, or
+#   - the server you deploy to has no Postgres.
+# Skip it when you already have a Postgres: just set DATABASE_URL in backend/.env.
+#
+#   docker compose up -d     # start (from this folder)
+#   docker compose down      # stop (data stays in ./data)
+#
+# Matching backend/.env line:
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5433/drive
+# (from the API container: postgres://postgres:postgres@host.docker.internal:5433/drive)
+#
+# The password is a local default. On a real server, change POSTGRES_PASSWORD (and DATABASE_URL)
+# before the first start, or keep the port bound to 127.0.0.1 as below.
+name: drive-postgres
+
+services:
+  postgres:
+    container_name: drive-postgres
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: drive
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ./data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d drive"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped

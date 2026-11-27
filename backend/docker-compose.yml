@@ -1,0 +1,28 @@
+# Drive API — the only compose file needed to deploy.
+#
+#   docker compose up -d --build      # build and start (from backend/)
+#   docker compose logs -f api        # logs
+#   docker compose down               # stop (files in ./data stay)
+#
+# Settings come from backend/.env (copy .env.example). Postgres is not started here: point
+# DATABASE_URL at your database. When it runs on this same machine, use host.docker.internal
+# instead of localhost. Need a database or SeaweedFS? See docker-container/.
+name: drive
+
+services:
+  api:
+    container_name: drive-api
+    image: drive-api
+    build: .
+    env_file: .env
+    environment:
+      PORT: "4800"
+      LOCAL_STORAGE_DIR: /app/data/files
+    ports:
+      - "4800:4800"
+    volumes:
+      # Uploaded files when S3_ENDPOINT is empty. Back this folder up together with the database.
+      - ./data/files:/app/data/files
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

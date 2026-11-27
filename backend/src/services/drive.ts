@@ -1,0 +1,347 @@
+import { and, eq, isNull, sql as dsql } from 'drizzle-orm';
+import { env } from '../config/env';
+import { db, pg } from '../db';
+import { nodes, shares, stars, type Node, type User } from '../db/schema';
+import { newStorageKey, storage } from '../storage';
+import { badRequest, forbidden, notFound } from '../utils/response';
+
+/**
+ * Drive rules, kept small:
+ * - Roles on an item: 3 owner, 2 editor, 1 viewer, 0 none. Owning or being shared an item gives
+ *   the same role on everything inside it (Postgres function node_role, see drizzle/0000_init.sql).
+ * - Editors add, rename, move and trash. Only the owner shares, restores and deletes for good.
+ * - Trashing a folder trashes everything inside it with the same time, so restore brings it all back.
+ */
+export const ROLE = { none: 0, viewer: 1, editor: 2, owner: 3 } as const;
+export const roleName = (r: number) => (r >= 3 ? 'owner' : r === 2 ? 'editor' : r === 1 ? 'viewer' : 'none');
+
+export interface Item {
+  id: string;
+  type: 'folder' | 'file';
+  name: string;
+  mimeType: string | null;
+  size: number;
+  parentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  trashedAt: string | null;
+  ownerId: string;
+  ownerName: string;
+  starred: boolean;
+  shared: boolean;
+}
+
+const cols = (me: string) => pg`
+  n.id, n.type, n.name, n.mime_type as "mimeType", n.size::float8 as size, n.parent_id as "parentId",
+  n.created_at as "createdAt", n.updated_at as "updatedAt", n.trashed_at as "trashedAt",
+  n.owner_id as "ownerId", u.name as "ownerName",
+  exists(select 1 from stars s where s.node_id = n.id and s.user_id = ${me}) as starred,
+  exists(select 1 from shares sh where sh.node_id = n.id) as shared`;
+
+const order = pg`order by (n.type = 'folder') desc, lower(n.name)`;
+
+export async function roleOn(nodeId: string, userId: string): Promise<number> {
+  const [r] = await pg<{ role: number }[]>`select node_role(${nodeId}, ${userId}) as role`;
+  return r?.role ?? 0;
+}
+
+/** The item, if it exists, is not in the trash, and the user has at least `min` on it. */
+export async function requireNode(nodeId: string, user: User, min: number = ROLE.viewer): Promise<{ node: Node; role: number }> {
+  if (!/^[0-9a-f-]{36}$/i.test(nodeId)) throw notFound();
+  const [node] = await db.select().from(nodes).where(eq(nodes.id, nodeId));
+  if (!node) throw notFound();
+  const role = await roleOn(nodeId, user.id);
+  if (role === 0) throw notFound();
+  if (node.trashedAt && min > ROLE.viewer) throw badRequest('This item is in the trash');
+  if (role < min) throw forbidden(min >= ROLE.owner ? 'Only the owner can do this' : 'You can view this but not change it');
+  return { node, role };
+}
+
+/** Breadcrumbs from the highest folder the user can see down to (and with) this one. */
+async function pathOf(nodeId: string, userId: string) {
+  const rows = await pg<{ id: string; name: string; parentId: string | null; ownerId: string; depth: number }[]>`
+    with recursive chain as (
+      select id, name, parent_id, owner_id, 0 as depth from nodes where id = ${nodeId}
+      union all
+      select n.id, n.name, n.parent_id, n.owner_id, c.depth + 1 from nodes n join chain c on n.id = c.parent_id
+    )
+    select id, name, parent_id as "parentId", owner_id as "ownerId", depth from chain
+    where node_role(id, ${userId}) > 0 order by depth desc`;
+  const top = rows[0];
+  const root: 'my' | 'shared' = top && top.parentId === null && top.ownerId === userId ? 'my' : 'shared';
+  return { root, path: rows.map((r) => ({ id: r.id, name: r.name })) };
+}
+
+export type View = 'my' | 'shared' | 'recent' | 'starred' | 'trash';
+
+export async function listView(view: View, user: User): Promise<Item[]> {
+  const me = user.id;
+  switch (view) {
+    case 'my':
+      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
+        where n.parent_id is null and n.owner_id = ${me} and n.trashed_at is null ${order}`;
+    case 'shared':
+      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
+        where n.trashed_at is null and n.owner_id <> ${me}
+          and exists(select 1 from shares s where s.node_id = n.id and s.user_id = ${me}) ${order}`;
+    case 'recent':
+      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
+        where n.type = 'file' and n.trashed_at is null
+          and (n.owner_id = ${me} or exists(select 1 from shares s where s.node_id = n.id and s.user_id = ${me}))
+        order by n.updated_at desc limit 50`;
+    case 'starred':
+      return pg<Item[]>`select ${cols(me)} from stars st join nodes n on n.id = st.node_id join users u on u.id = n.owner_id
+        where st.user_id = ${me} and n.trashed_at is null and node_role(n.id, ${me}) > 0 ${order}`;
+    case 'trash':
+      // Only the top of each trashed group (a trashed folder hides what was trashed with it).
+      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
+        left join nodes p on p.id = n.parent_id
+        where n.trashed_at is not null and node_role(n.id, ${me}) = 3
+          and (p.id is null or p.trashed_at is null or p.trashed_at <> n.trashed_at)
+        order by n.trashed_at desc`;
+  }
+}
+
+export async function listFolder(folderId: string, user: User) {
+  const { node, role } = await requireNode(folderId, user);
+  if (node.type !== 'folder') throw badRequest('This is not a folder');
+  if (node.trashedAt) throw badRequest('This folder is in the trash');
+  const [items, where] = await Promise.all([
+    pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id
+      where n.parent_id = ${folderId} and n.trashed_at is null ${order}`,
+    pathOf(folderId, user.id),
+  ]);
+  return { folder: { id: node.id, name: node.name, role: roleName(role) }, ...where, items };
+}
+
+export async function itemDetails(nodeId: string, user: User) {
+  const { role } = await requireNode(nodeId, user);
+  const [[item], where] = await Promise.all([
+    pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id where n.id = ${nodeId}`,
+    pathOf(nodeId, user.id),
+  ]);
+  return { item: item!, role: roleName(role), ...where };
+}
+
+export async function search(q: string, user: User): Promise<Item[]> {
+  const term = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  return pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id
+    where n.trashed_at is null and n.name ilike ${term} and node_role(n.id, ${user.id}) > 0
+    ${order} limit 100`;
+}
+
+// ---------- names ----------
+
+const splitName = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+};
+
+export function cleanName(raw: string): string {
+  const name = raw.replace(/[\u0000-\u001f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!name || name === '.' || name === '..') throw badRequest('Give it a name');
+  return name;
+}
+
+/** "Report.pdf" → "Report (1).pdf" when the name is taken in that folder. */
+async function freeName(name: string, parentId: string | null, ownerId: string, skipId?: string): Promise<string> {
+  const taken = new Set(
+    (
+      await pg<{ name: string }[]>`select lower(name) as name from nodes
+        where trashed_at is null and ${parentId ? pg`parent_id = ${parentId}` : pg`parent_id is null and owner_id = ${ownerId}`}
+          ${skipId ? pg`and id <> ${skipId}` : pg``}`
+    ).map((r) => r.name),
+  );
+  if (!taken.has(name.toLowerCase())) return name;
+  const [stem, ext] = splitName(name);
+  for (let i = 1; ; i++) {
+    const next = `${stem} (${i})${ext}`;
+    if (!taken.has(next.toLowerCase())) return next;
+  }
+}
+
+/** Where a new item goes: a folder the user may add to, or their own My drive (null). */
+async function targetFolder(parentId: string | null | undefined, user: User): Promise<string | null> {
+  if (!parentId) return null;
+  const { node } = await requireNode(parentId, user, ROLE.editor);
+  if (node.type !== 'folder') throw badRequest('You can only add items to a folder');
+  return node.id;
+}
+
+// ---------- changes ----------
+
+export async function createFolder(name: string, parentId: string | null | undefined, user: User) {
+  const parent = await targetFolder(parentId, user);
+  const [row] = await db
+    .insert(nodes)
+    .values({ ownerId: user.id, parentId: parent, type: 'folder', name: await freeName(cleanName(name), parent, user.id) })
+    .returning();
+  return row!;
+}
+
+export async function uploadFile(
+  input: { name: string; parentId?: string | null; type: string; body: ReadableStream<Uint8Array> },
+  user: User,
+) {
+  const parent = await targetFolder(input.parentId, user);
+  const name = cleanName(input.name);
+  const key = newStorageKey();
+  const size = await storage.put(key, input.body, input.type);
+  try {
+    const [row] = await db
+      .insert(nodes)
+      .values({ ownerId: user.id, parentId: parent, type: 'file', name: await freeName(name, parent, user.id), mimeType: input.type, size, storageKey: key })
+      .returning();
+    if (parent) await db.update(nodes).set({ updatedAt: new Date() }).where(eq(nodes.id, parent));
+    return row!;
+  } catch (err) {
+    await storage.delete(key);
+    throw err;
+  }
+}
+
+export async function renameNode(nodeId: string, name: string, user: User) {
+  const { node } = await requireNode(nodeId, user, ROLE.editor);
+  const free = await freeName(cleanName(name), node.parentId, node.ownerId, node.id);
+  const [row] = await db.update(nodes).set({ name: free, updatedAt: new Date() }).where(eq(nodes.id, nodeId)).returning();
+  return row!;
+}
+
+export async function moveNode(nodeId: string, toFolderId: string | null, user: User) {
+  const { node, role } = await requireNode(nodeId, user, ROLE.editor);
+  if (toFolderId === null) {
+    // To the top of My drive: only the owner (it lands in their own My drive).
+    if (role < ROLE.owner || node.ownerId !== user.id) throw forbidden('Only the owner can move this to My drive');
+  } else {
+    const { node: to } = await requireNode(toFolderId, user, ROLE.editor);
+    if (to.type !== 'folder') throw badRequest('Pick a folder');
+    const [cycle] = await pg`
+      with recursive chain as (
+        select id, parent_id from nodes where id = ${toFolderId}
+        union all
+        select n.id, n.parent_id from nodes n join chain c on n.id = c.parent_id
+      ) select 1 from chain where id = ${nodeId}`;
+    if (cycle) throw badRequest('A folder cannot go inside itself');
+  }
+  if (node.parentId === toFolderId) return node;
+  const name = await freeName(node.name, toFolderId, node.ownerId, node.id);
+  const [row] = await db.update(nodes).set({ parentId: toFolderId, name, updatedAt: new Date() }).where(eq(nodes.id, nodeId)).returning();
+  return row!;
+}
+
+const subtree = (nodeId: string) => pg`
+  with recursive tree as (
+    select id from nodes where id = ${nodeId}
+    union all
+    select n.id from nodes n join tree t on n.parent_id = t.id
+  ) select id from tree`;
+
+export async function trashNode(nodeId: string, user: User) {
+  await requireNode(nodeId, user, ROLE.editor);
+  await pg`update nodes set trashed_at = now() where trashed_at is null and id in (${subtree(nodeId)})`;
+}
+
+export async function restoreNode(nodeId: string, user: User) {
+  const { node, role } = await requireNode(nodeId, user);
+  if (role < ROLE.owner) throw forbidden('Only the owner can restore this');
+  if (!node.trashedAt) return;
+  await pg.begin(async (tx) => {
+    // Compared in SQL: Postgres keeps microseconds, a JS Date does not.
+    await tx`update nodes set trashed_at = null
+      where trashed_at = (select trashed_at from nodes where id = ${nodeId}) and id in (${subtree(nodeId)})`;
+    // Its folder is still in the trash (or gone): bring it back to the top of My drive.
+    await tx`update nodes n set parent_id = null, updated_at = now()
+      from nodes p where n.id = ${nodeId} and p.id = n.parent_id and p.trashed_at is not null`;
+    const free = await freeName(node.name, null, node.ownerId, node.id);
+    await tx`update nodes set name = ${free} where id = ${nodeId} and parent_id is null`;
+  });
+}
+
+/** Deletes items and their bytes for good. */
+async function purge(ids: string[]) {
+  if (!ids.length) return 0;
+  const keys = await pg<{ key: string }[]>`
+    with recursive tree as (
+      select id, storage_key from nodes where id in ${pg(ids)}
+      union all
+      select n.id, n.storage_key from nodes n join tree t on n.parent_id = t.id
+    ) select distinct storage_key as key from tree where storage_key is not null`;
+  await pg`delete from nodes where id in ${pg(ids)}`;
+  for (const { key } of keys) await storage.delete(key);
+  return ids.length;
+}
+
+export async function deleteForever(nodeId: string, user: User) {
+  const { node, role } = await requireNode(nodeId, user);
+  if (role < ROLE.owner) throw forbidden('Only the owner can delete this');
+  if (!node.trashedAt) throw badRequest('Move it to the trash first');
+  await purge([nodeId]);
+}
+
+export async function emptyTrash(user: User) {
+  const items = await listView('trash', user);
+  return purge(items.map((i) => i.id));
+}
+
+/** Runs every hour: removes items that have been in the trash longer than TRASH_DAYS. */
+export async function purgeOldTrash() {
+  const rows = await pg<{ id: string }[]>`select n.id from nodes n left join nodes p on p.id = n.parent_id
+    where n.trashed_at < now() - make_interval(days => ${env.TRASH_DAYS})
+      and (p.id is null or p.trashed_at is null or p.trashed_at <> n.trashed_at)`;
+  return purge(rows.map((r) => r.id));
+}
+
+export async function setStar(nodeId: string, on: boolean, user: User) {
+  await requireNode(nodeId, user);
+  if (on) await db.insert(stars).values({ userId: user.id, nodeId }).onConflictDoNothing();
+  else await db.delete(stars).where(and(eq(stars.userId, user.id), eq(stars.nodeId, nodeId)));
+}
+
+export async function usage(user: User) {
+  const [r] = await db
+    .select({ used: dsql<number>`coalesce(sum(${nodes.size}), 0)::float8`, files: dsql<number>`count(*) filter (where ${nodes.type} = 'file')::int` })
+    .from(nodes)
+    .where(eq(nodes.ownerId, user.id));
+  const [t] = await db
+    .select({ inTrash: dsql<number>`coalesce(sum(${nodes.size}), 0)::float8` })
+    .from(nodes)
+    .where(and(eq(nodes.ownerId, user.id), dsql`${nodes.trashedAt} is not null`));
+  return { used: r?.used ?? 0, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: storage.kind };
+}
+
+// ---------- sharing ----------
+
+export async function listShares(nodeId: string, user: User) {
+  const { node } = await requireNode(nodeId, user);
+  const people = await pg<{ userId: string; name: string; phone: string | null; role: string }[]>`
+    select s.user_id as "userId", u.name, u.phone, s.role from shares s join users u on u.id = s.user_id
+    where s.node_id = ${nodeId} order by u.name`;
+  const [owner] = await pg<{ userId: string; name: string; phone: string | null }[]>`
+    select id as "userId", name, phone from users where id = ${node.ownerId}`;
+  return { owner, people };
+}
+
+export async function share(nodeId: string, userId: string, role: 'viewer' | 'editor', user: User) {
+  const { node } = await requireNode(nodeId, user, ROLE.owner);
+  if (userId === node.ownerId) throw badRequest('That person owns this already');
+  await db
+    .insert(shares)
+    .values({ nodeId, userId, role })
+    .onConflictDoUpdate({ target: [shares.nodeId, shares.userId], set: { role } });
+}
+
+export async function unshare(nodeId: string, userId: string, user: User) {
+  // The owner removes anyone; a person may also remove themselves.
+  if (userId !== user.id) await requireNode(nodeId, user, ROLE.owner);
+  await db.delete(shares).where(and(eq(shares.nodeId, nodeId), eq(shares.userId, userId)));
+}
+
+/** A file's bytes, for the download / preview route. */
+export async function fileFor(nodeId: string) {
+  const [node] = await db
+    .select()
+    .from(nodes)
+    .where(and(eq(nodes.id, nodeId), eq(nodes.type, 'file'), isNull(nodes.trashedAt)));
+  if (!node?.storageKey) throw notFound('File');
+  return { node, body: storage.get(node.storageKey) };
+}
