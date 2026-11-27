@@ -147,6 +147,11 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function putSetting(key: string, value: unknown) {
+  // No value = back to the built-in default: the row goes (the column cannot hold null).
+  if (value === null || value === undefined) {
+    await db.delete(settings).where(eq(settings.key, key));
+    return;
+  }
   await db
     .insert(settings)
     .values({ key, value })

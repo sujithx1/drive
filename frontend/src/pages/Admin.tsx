@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
+import { Download, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api, type User } from '../api/drive';
 import { Avatar } from '../components/dialogs';
 import { PersonPanel } from '../components/admin';
+import { MdsImportDialog } from '../components/people-admin';
 import { Button, Dialog, Input, Spinner, cx, useToast } from '../components/ui';
 import { bytes, when } from '../lib/format';
 
@@ -15,6 +16,8 @@ export function Admin() {
   const users = useQuery({ queryKey: ['admin-users'], queryFn: api.adminUsers });
   const [adding, setAdding] = useState(false);
   const [person, setPerson] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
   const [filter, setFilter] = useState('');
 
   const settings = useQuery({ queryKey: ['admin-settings'], queryFn: api.settings });
@@ -28,7 +31,8 @@ export function Admin() {
   };
 
   const f = filter.trim().toLowerCase();
-  const rows = (users.data ?? []).filter((u) => !f || u.name.toLowerCase().includes(f) || (u.phone ?? '').includes(f));
+  const removedCount = (users.data ?? []).filter((u) => u.removedAt).length;
+  const rows = (users.data ?? []).filter((u) => (showRemoved || !u.removedAt) && (!f || u.name.toLowerCase().includes(f) || (u.phone ?? '').includes(f)));
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
@@ -36,6 +40,9 @@ export function Admin() {
         <h1 className="text-[18px] font-semibold tracking-tight">People</h1>
         <div className="ml-auto flex gap-2">
           <Input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-44" />
+          <Button onClick={() => setImporting(true)}>
+            <Download size={15} /> Import from MDS
+          </Button>
           <Button onClick={() => setAdding(true)}>
             <UserPlus size={15} /> Add person
           </Button>
@@ -134,7 +141,14 @@ export function Admin() {
           </table>
         </div>
       )}
+      {removedCount > 0 && (
+        <label className="mt-3 inline-flex items-center gap-2 text-[12px] text-muted">
+          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} className="accent-[var(--accent)]" />
+          Show {removedCount} removed {removedCount === 1 ? 'person' : 'people'}
+        </label>
+      )}
       {adding && <AddPerson onClose={() => setAdding(false)} />}
+      {importing && <MdsImportDialog onClose={() => setImporting(false)} />}
       {person && <PersonPanel userId={person} onClose={() => setPerson(null)} />}
     </div>
   );

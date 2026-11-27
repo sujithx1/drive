@@ -15,6 +15,8 @@ export const users = pgTable('users', {
   quotaMb: integer('quota_mb'),
   /** Mapped drive (WebDAV) allowed for this person (admins turn it on). */
   webdavEnabled: boolean('webdav_enabled').notNull().default(false),
+  /** Removed for good: personal details wiped, the row kept so the audit log still points somewhere. */
+  removedAt: timestamp('removed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
 });
@@ -122,6 +124,8 @@ export const sessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** When an admin last confirmed access on this sign-in (risky admin actions need it within 15 minutes). */
+    adminVerifiedAt: timestamp('admin_verified_at', { withTimezone: true }),
   },
   (t) => [index('sessions_user_idx').on(t.userId, t.lastSeenAt)],
 );

@@ -6,6 +6,7 @@ import { api, downloadWithSession, type Item } from '../api/drive';
 import { bytes, fullDate, when } from '../lib/format';
 import { AuditTable } from './AuditTable';
 import { Avatar, errText } from './dialogs';
+import { RemovePersonDialog } from './people-admin';
 import { Button, Dialog, IconButton, Input, Spinner, useToast } from './ui';
 
 /** Admins: who viewed, downloaded, printed or changed one item. */
@@ -50,6 +51,8 @@ export function ActivityDialog({ item, onClose }: { item: Pick<Item, 'id' | 'nam
 export function PersonPanel({ userId, onClose }: { userId: string; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const me = qc.getQueryData<{ id: string }>(['me']);
+  const [removing, setRemoving] = useState(false);
   const d = useQuery({ queryKey: ['person', userId], queryFn: () => api.userDetail(userId) });
   const u = d.data?.user;
   return (
@@ -124,6 +127,25 @@ export function PersonPanel({ userId, onClose }: { userId: string; onClose: () =
                 </li>
               ))}
             </ul>
+          )}
+
+          {u.id !== me?.id && !u.name.startsWith('Removed person') && (
+            <div className="mb-5">
+              <Button variant="outline" className="text-danger" onClick={() => setRemoving(true)}>
+                Remove for good…
+              </Button>
+            </div>
+          )}
+          {removing && (
+            <RemovePersonDialog
+              person={u}
+              onClose={() => setRemoving(false)}
+              onDone={() => {
+                setRemoving(false);
+                void qc.invalidateQueries({ queryKey: ['admin-users'] });
+                onClose();
+              }}
+            />
           )}
 
           <div className="mb-1 flex items-center gap-3">

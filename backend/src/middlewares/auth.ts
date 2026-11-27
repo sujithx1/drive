@@ -69,3 +69,23 @@ export const requireAdmin: MiddlewareHandler = async (c, next) => {
   if (c.get('user').role !== 'admin') throw new AppError(403, 'FORBIDDEN', 'Only an admin can do this');
   await next();
 };
+
+/** Risky admin actions need an admin confirmation (POST /admin/verify) within this window. */
+export const ADMIN_CONFIRM_MINUTES = 15;
+
+/**
+ * Gate for changes under /admin/*: an admin must have confirmed access on this sign-in in the
+ * last 15 minutes (MDS checked live). Reading is never gated; adding a person is not risky.
+ */
+export const adminConfirmGate: MiddlewareHandler = async (c, next) => {
+  const user = c.get('user');
+  const path = c.req.path;
+  const free = c.req.method === 'GET' || /\/admin\/verify$/.test(path) || (c.req.method === 'POST' && /\/admin\/users$/.test(path));
+  if (free || user?.role !== 'admin') return next();
+  if (!user.sessionId) throw new AppError(403, 'ADMIN_CONFIRM_BROWSER', 'Admin changes need a sign-in in the browser, not an API key');
+  const [s] = await db.select({ at: sessions.adminVerifiedAt }).from(sessions).where(eq(sessions.id, user.sessionId));
+  if (!s?.at || Date.now() - s.at.getTime() > ADMIN_CONFIRM_MINUTES * 60_000) {
+    throw new AppError(403, 'ADMIN_CONFIRM', 'Confirm administrator access to continue');
+  }
+  await next();
+};

@@ -77,3 +77,36 @@ export async function logoutMdsSession(appSessionId: string): Promise<boolean> {
     return false;
   }
 }
+
+/** MDS refused a directory search (the account may not list users, or its sign-in ended). */
+export class MdsDirectoryRefusedError extends Error {}
+
+/**
+ * Searches the MDS user directory as the signed-in admin (their own MDS session).
+ * MDS decides whether that account may list users.
+ */
+export async function searchMdsDirectory(search: string, page: number, sessionId: string): Promise<{ people: MdsUser[]; total: number | null }> {
+  const q = new URLSearchParams({ search, page: String(page), limit: '50' });
+  let res: Response;
+  try {
+    res = await fetch(`${base()}/admin/get-all-users?${q}`, { headers: { 'app-session-id': sessionId, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  } catch (err) {
+    throw new MdsUnreachableError(`MDS auth is not reachable: ${(err as Error).message}`);
+  }
+  const body = (await res.json().catch(() => null)) as { data?: Record<string, unknown>[]; total?: number; count?: number; message?: string } | null;
+  if (res.status === 401 || res.status === 403) throw new MdsDirectoryRefusedError(body?.message || 'MDS did not allow this account to list users');
+  if (!res.ok || !Array.isArray(body?.data)) throw new MdsUnreachableError(`MDS directory search failed (${res.status})`);
+  const people = body!.data!.slice(0, 50).flatMap((r): MdsUser[] => {
+    const id = typeof r.id === 'string' || typeof r.id === 'number' ? String(r.id) : '';
+    if (!id) return [];
+    return [{
+      id,
+      name: String(r.name ?? '').trim(),
+      phone: normalizePhone(typeof r.phone === 'string' ? r.phone : null),
+      email: typeof r.email === 'string' && r.email.includes('@') ? r.email.trim().toLowerCase() : null,
+      status: String(r.status ?? 'active'),
+      userType: typeof r.user_type === 'string' ? r.user_type : null,
+    }];
+  });
+  return { people, total: typeof body!.total === 'number' ? body!.total : typeof body!.count === 'number' ? body!.count : null };
+}

@@ -31,12 +31,14 @@ export const ACTION_LABEL: Record<string, string> = {
   session_revoke: 'Signed a device out',
   user_add: 'Added a person',
   user_change: 'Changed a person',
+  user_remove: 'Removed a person',
+  admin_verify: 'Confirmed admin access',
   admin_delete: 'Admin deleted',
   admin_purge: 'Admin emptied trash',
   scan_blocked: 'Virus scanner blocked',
 };
 
-const warn = new Set(['denied', 'print_blocked', 'scan_blocked', 'delete', 'admin_delete', 'admin_purge']);
+const warn = new Set(['denied', 'print_blocked', 'scan_blocked', 'delete', 'admin_delete', 'admin_purge', 'user_remove']);
 
 /** A list of activity rows. Click one for its details. */
 export function AuditTable({ rows, onActor, onTarget, compact }: { rows: AuditRow[]; onActor?: (id: string, name: string) => void; onTarget?: (id: string, name: string) => void; compact?: boolean }) {

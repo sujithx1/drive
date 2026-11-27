@@ -48,7 +48,7 @@ export const AUDIT_GROUPS: Record<string, string[]> = {
   'Policy changes': ['policy_change', 'settings_change'],
   'External link opens': ['link_open'],
   'Sign-ins': ['sign_in', 'sign_out', 'session_revoke'],
-  'Admin actions': ['user_add', 'user_change', 'admin_delete', 'admin_purge'],
+  'Admin actions': ['user_add', 'user_change', 'user_remove', 'admin_verify', 'admin_delete', 'admin_purge'],
   'Virus scanner': ['scan_blocked'],
 };
 

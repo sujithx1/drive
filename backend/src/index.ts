@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
 import { env } from './config/env';
 import { pg } from './db';
-import { authMiddleware, SESSION_HEADER } from './middlewares/auth';
+import { adminConfirmGate, authMiddleware, SESSION_HEADER } from './middlewares/auth';
 import { authRoutes } from './routes/auth';
 import { driveRoutes } from './routes/drive';
 import { fileRoutes } from './routes/files';
@@ -51,6 +51,7 @@ api.route('/', publicRoutes);
 
 const signedIn = new Hono();
 signedIn.use('*', authMiddleware);
+signedIn.use('/admin/*', adminConfirmGate);
 signedIn.route('/', driveRoutes);
 signedIn.route('/', linkRoutes);
 signedIn.route('/', userRoutes);

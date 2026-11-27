@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Activity, Check, Clock, Database, Files, Webhook, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Activity, Check, Clock, Database, MonitorSmartphone, Files, Webhook, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
@@ -12,6 +12,7 @@ import { CommandBox } from './CommandBox';
 import { DetailsPanel } from './DetailsPanel';
 import { Avatar } from './dialogs';
 import { UploadTray } from './UploadTray';
+import { AdminConfirmHost } from './people-admin';
 import { Button, IconButton, Menu, Spinner, cx, type MenuItem } from './ui';
 
 /** Where "New" puts things: the folder on screen (if the person may add to it), else My drive. */
@@ -203,6 +204,9 @@ function Shell({ where }: { where: Target }) {
             <NavLink small={small} to="/admin/audit" icon={<ScrollText size={16} />} active={path === '/admin/audit'}>
               Audit log
             </NavLink>
+            <NavLink small={small} to="/admin/sessions" icon={<MonitorSmartphone size={16} />} active={path === '/admin/sessions'}>
+              Sessions
+            </NavLink>
             <NavLink small={small} to="/admin/storage" icon={<Database size={16} />} active={path === '/admin/storage'}>
               Storage
             </NavLink>
@@ -340,6 +344,7 @@ function Shell({ where }: { where: Target }) {
       </button>
 
       <UploadTray />
+      <AdminConfirmHost />
       {menu && <Menu at={menu.at} items={menu.items} onClose={() => setMenu(null)} />}
     </>
   );

@@ -53,7 +53,16 @@ export function goToSignIn() {
   if (!window.location.pathname.startsWith('/sign-in')) window.location.assign(`/sign-in?r=${encodeURIComponent(here)}`);
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/**
+ * Risky admin actions need "Confirm administrator access" first. The app registers a handler
+ * that shows the confirm dialog; when it resolves true the request is sent once more.
+ */
+let confirmAdmin: (() => Promise<boolean>) | null = null;
+export const setAdminConfirmHandler = (fn: () => Promise<boolean>) => {
+  confirmAdmin = fn;
+};
+
+export async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const s = getSession();
   if (s) headers[SESSION_HEADER] = s;
@@ -67,6 +76,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   const json = (await res.json().catch(() => null)) as { ok: boolean; data?: T; error?: { code: string; message: string } } | null;
   if (!res.ok || !json?.ok) {
     const err = new ApiError(res.status, json?.error?.code ?? `HTTP_${res.status}`, json?.error?.message ?? `The server answered ${res.status}`);
+    if (err.code === 'ADMIN_CONFIRM' && !retried && confirmAdmin && (await confirmAdmin())) return request<T>(method, path, body, true);
     if (res.status === 401 && !path.startsWith('/auth/') && !path.startsWith('/public/')) goToSignIn();
     throw err;
   }

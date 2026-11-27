@@ -7,6 +7,7 @@ import { AdminFiles } from './pages/AdminFiles';
 import { AuditLog } from './pages/AuditLog';
 import { Health } from './pages/Health';
 import { Account } from './pages/Account';
+import { AdminSessions } from './pages/AdminSessions';
 import { Integrations } from './pages/Integrations';
 import { Storage } from './pages/Storage';
 import { AdminRules } from './pages/AdminRules';
@@ -92,6 +93,7 @@ const adminFilesRoute = createRoute({ getParentRoute: () => appRoute, path: '/ad
 const adminHealthRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/health', component: Health });
 const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/integrations', component: Integrations });
 const storageRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/storage', component: Storage });
+const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/sessions', component: AdminSessions });
 const accountRoute = createRoute({ getParentRoute: () => appRoute, path: '/account', component: Account });
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const adminAuditRoute = createRoute({
@@ -114,7 +116,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
   publicLinkRoute,
-  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, integrationsRoute, storageRoute]),
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, integrationsRoute, storageRoute, sessionsRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

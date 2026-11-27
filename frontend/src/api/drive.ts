@@ -203,6 +203,17 @@ export const api = {
   adminPurge: (b: { ownerId?: string; olderThanDays?: number }) => http.post<{ deleted: number }>('/admin/trash/purge', b),
   health: () => http.get<Health>('/admin/health'),
 
+  adminVerify: () => http.post<{ verified: boolean; minutes: number }>('/admin/verify'),
+  mdsDirectory: (search: string, page: number) =>
+    http.get<{
+      total: number | null;
+      people: { id: string; name: string; phone: string | null; email: string | null; status: string; userType: string | null; existing: { userId: string; active: boolean } | null; importable: boolean }[];
+    }>(`/admin/mds-directory?search=${encodeURIComponent(search)}&page=${page}`),
+  mdsImport: (people: { mdsUserId: string; name: string; phone: string; email: string | null }[], role: 'user' | 'admin') =>
+    http.post<{ created: number; skipped: string[] }>('/admin/mds-import', { people, role }),
+  allSessions: () => http.get<(SessionInfo & { userId: string; name: string; phone: string | null })[]>('/admin/sessions'),
+  ownedBy: (userId: string) => http.get<{ items: number; files: number; bytes: number }>(`/admin/users/${userId}/owned`),
+  removeUser: (userId: string, transferTo: string | null) => http.post<{ removed: boolean; transferred: number }>(`/admin/users/${userId}/remove`, { transferTo }),
   makeVault: (id: string, b: { salt: string; iterations: number; wrappedKey: string }) => http.post(`/drive/nodes/${id}/vault`, b),
   vaultInfo: (id: string) => http.get<{ id: string; salt: string; iterations: number; wrappedKey: string }>(`/drive/nodes/${id}/vault`),
 
@@ -255,7 +266,8 @@ export const api = {
   unshare: (id: string, userId: string) => http.del(`/drive/nodes/${id}/shares/${userId}`),
   findPeople: (q: string) => http.get<User[]>(`/users/search?q=${encodeURIComponent(q)}`),
 
-  adminUsers: () => http.get<(User & { active: boolean; lastLoginAt: string | null; quotaMb: number | null; webdavEnabled: boolean; usedBytes: number })[]>('/admin/users'),
+  adminUsers: () =>
+    http.get<(User & { active: boolean; removedAt: string | null; lastLoginAt: string | null; quotaMb: number | null; webdavEnabled: boolean; usedBytes: number })[]>('/admin/users'),
   addUser: (phone: string, name: string, role: 'admin' | 'user') => http.post<User>('/admin/users', { phone, name, role }),
   updateUser: (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null; webdavEnabled?: boolean }) => http.patch<User>(`/admin/users/${id}`, patch),
 };

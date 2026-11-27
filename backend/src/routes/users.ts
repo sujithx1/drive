@@ -31,7 +31,7 @@ userRoutes.get('/admin/users', requireAdmin, async (c) => {
   const rows = await db.select().from(users).orderBy(desc(users.lastLoginAt), users.name);
   const used = await pg<{ ownerId: string; used: number }[]>`select owner_id as "ownerId", coalesce(sum(size), 0)::float8 as used from nodes group by owner_id`;
   const usedBy = new Map(used.map((u) => [u.ownerId, u.used]));
-  return ok(c, rows.map((u) => ({ ...publicUser(u), active: u.active, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt, quotaMb: u.quotaMb, webdavEnabled: u.webdavEnabled, usedBytes: usedBy.get(u.id) ?? 0 })));
+  return ok(c, rows.map((u) => ({ ...publicUser(u), active: u.active, removedAt: u.removedAt, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt, quotaMb: u.quotaMb, webdavEnabled: u.webdavEnabled, usedBytes: usedBy.get(u.id) ?? 0 })));
 });
 
 /** Add someone by phone before their first sign-in, so files can be shared with them now. */
@@ -60,6 +60,8 @@ userRoutes.patch('/admin/users/:id', requireAdmin, async (c) => {
   const b = await parseBody(c, patchBody);
   const id = c.req.param('id');
   if (id === c.get('user').id && (b.role === 'user' || b.active === false)) throw badRequest('You cannot remove your own admin access');
+  const [target] = await db.select({ removedAt: users.removedAt }).from(users).where(eq(users.id, id));
+  if (target?.removedAt) throw badRequest('This person was removed and cannot be changed');
   const [u] = await db.update(users).set(b).where(eq(users.id, id)).returning();
   if (!u) throw notFound('User');
   if (b.webdavEnabled === false) await db.update(appPasswords).set({ revokedAt: new Date() }).where(and(eq(appPasswords.userId, id), isNull(appPasswords.revokedAt)));

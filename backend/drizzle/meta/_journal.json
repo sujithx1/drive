@@ -43,6 +43,13 @@
       "when": 1795778724776,
       "tag": "0005_big_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795781561669,
+      "tag": "0006_people_admin",
+      "breakpoints": true
     }
   ]
 }

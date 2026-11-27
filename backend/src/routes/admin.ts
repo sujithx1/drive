@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { env } from '../config/env';
 import { db, pg } from '../db';
 import { sessions, users } from '../db/schema';
@@ -9,7 +9,10 @@ import { addPool, listPools, moveJob, pinFolder, removePool, setDefaultPool, sta
 import { scannerOn, scannerPing } from '../services/scan';
 import { EVENT_NAMES, createApiKey, createWebhook, deleteWebhook, deliveries, emit, listApiKeys, listWebhooks, revokeApiKey, setWebhookActive } from '../services/integrations';
 import { recentFailures } from '../utils/failures';
-import { notFound } from '../utils/response';
+import { AppError, notFound } from '../utils/response';
+import { MdsDirectoryRefusedError, normalizePhone, searchMdsDirectory, validateMdsSession } from '../auth/mds';
+import { forgetSession } from '../auth/sessions';
+import { ADMIN_CONFIRM_MINUTES, credentialOf } from '../middlewares/auth';
 import { publicUser } from './auth';
 import { describeAgent, sessionView } from './me';
 import { Hono } from 'hono';
@@ -262,4 +265,144 @@ adminRoutes.put('/admin/folders/:id/pool', async (c) => {
   await pinFolder(c.req.param('id'), poolId);
   await audit(c, 'settings_change', c.req.param('id'), { folderPool: poolId });
   return ok(c, { poolId });
+});
+
+// ---------- confirm administrator access ----------
+
+/**
+ * Admin step-up: MDS confirms right now (no cache) that this sign-in is still valid and belongs
+ * to this account. Risky admin actions are then allowed for 15 minutes on this sign-in.
+ */
+adminRoutes.post('/admin/verify', async (c) => {
+  const user = c.get('user');
+  const token = credentialOf(c);
+  if (!token || !user.sessionId) throw new AppError(403, 'ADMIN_CONFIRM_BROWSER', 'Admin changes need a sign-in in the browser');
+  forgetSession(token);
+  let r;
+  try {
+    r = await validateMdsSession(token);
+  } catch {
+    throw new AppError(503, 'AUTH_UNREACHABLE', 'MDS cannot be reached right now, so access cannot be confirmed. Try again in a minute.');
+  }
+  if (r.kind !== 'ok' || (user.mdsUserId && r.user.id !== user.mdsUserId)) {
+    throw new AppError(401, 'SESSION_ENDED', 'Your MDS sign-in has ended. Sign in again.');
+  }
+  await db.update(sessions).set({ adminVerifiedAt: new Date() }).where(eq(sessions.id, user.sessionId));
+  await audit(c, 'admin_verify', null, { minutes: ADMIN_CONFIRM_MINUTES });
+  return ok(c, { verified: true, minutes: ADMIN_CONFIRM_MINUTES });
+});
+
+// ---------- MDS directory import ----------
+
+/** Searches the MDS user directory (as this admin), marking who already has Drive access. */
+adminRoutes.get('/admin/mds-directory', async (c) => {
+  const token = credentialOf(c);
+  if (!token || !c.get('user').sessionId) throw new AppError(403, 'FORBIDDEN', 'Directory search needs a sign-in in the browser');
+  let found;
+  try {
+    found = await searchMdsDirectory((c.req.query('search') ?? '').trim(), Math.max(1, Number(c.req.query('page') ?? 1) || 1), token);
+  } catch (e) {
+    if (e instanceof MdsDirectoryRefusedError) throw new AppError(403, 'MDS_DIRECTORY_REFUSED', `MDS refused the directory search: ${e.message}`);
+    throw new AppError(502, 'MDS_DIRECTORY_FAILED', (e as Error).message);
+  }
+  const ids = found.people.map((p) => p.id);
+  const phones = found.people.map((p) => p.phone).filter(Boolean) as string[];
+  const existing = ids.length
+    ? await db.select({ id: users.id, mdsUserId: users.mdsUserId, phone: users.phone, active: users.active }).from(users)
+        .where(or(inArray(users.mdsUserId, ids), phones.length ? inArray(users.phone, phones) : sql`false`))
+    : [];
+  return ok(c, {
+    total: found.total,
+    people: found.people.map((p) => {
+      const e = existing.find((x) => x.mdsUserId === p.id || (p.phone && x.phone === p.phone));
+      return { ...p, existing: e ? { userId: e.id, active: e.active } : null, importable: !e && p.status === 'active' && p.userType !== 'customer' && !!p.phone };
+    }),
+  });
+});
+
+const importBody = z.object({
+  people: z.array(z.object({ mdsUserId: z.string().min(1).max(64), name: z.string().max(80), phone: z.string().min(10).max(20), email: z.string().max(200).nullable().optional() })).min(1).max(200),
+  role: z.enum(['user', 'admin']).default('user'),
+});
+adminRoutes.post('/admin/mds-import', async (c) => {
+  const b = await parseBody(c, importBody);
+  const created: string[] = [];
+  const skipped: string[] = [];
+  for (const p of b.people) {
+    const phone = normalizePhone(p.phone);
+    if (!phone) {
+      skipped.push(p.name || p.phone);
+      continue;
+    }
+    const [exists] = await db.select({ id: users.id }).from(users).where(or(eq(users.mdsUserId, p.mdsUserId), eq(users.phone, phone)));
+    if (exists) {
+      skipped.push(p.name || phone);
+      continue;
+    }
+    const [u] = await db.insert(users).values({ mdsUserId: p.mdsUserId, phone, name: p.name.trim() || phone, email: p.email?.toLowerCase() ?? null, role: b.role }).returning();
+    created.push(u!.id);
+  }
+  await audit(c, 'user_add', null, { fromMds: true, created: created.length, skipped: skipped.length });
+  return ok(c, { created: created.length, skipped });
+});
+
+// ---------- all sessions ----------
+
+/** Every active sign-in in the organisation (last 30 days). */
+adminRoutes.get('/admin/sessions', async (c) => {
+  const rows = await db
+    .select({ s: sessions, name: users.name, phone: users.phone })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(isNull(sessions.revokedAt), sql`${sessions.lastSeenAt} > now() - interval '30 days'`))
+    .orderBy(desc(sessions.lastSeenAt))
+    .limit(500);
+  const me = c.get('user');
+  return ok(c, rows.map((r) => ({ ...sessionView(r.s, me.sessionId), userId: r.s.userId, name: r.name, phone: r.phone })));
+});
+
+// ---------- remove a person ----------
+
+adminRoutes.get('/admin/users/:id/owned', async (c) => {
+  const [r] = await pg<{ items: number; files: number; bytes: number }[]>`select count(*)::int as items,
+    count(*) filter (where type = 'file')::int as files, coalesce(sum(size), 0)::float8 as bytes from nodes where owner_id = ${c.req.param('id')}`;
+  return ok(c, r);
+});
+
+/**
+ * Removes a person for good: their files go to someone else first, then their personal
+ * details are wiped and every sign-in, app password, API key and share of theirs ends.
+ * The row stays (anonymised) so the audit log keeps pointing at it.
+ */
+adminRoutes.post('/admin/users/:id/remove', async (c) => {
+  const id = c.req.param('id');
+  const me = c.get('user');
+  const { transferTo } = await parseBody(c, z.object({ transferTo: z.string().uuid().nullable().optional() }));
+  if (id === me.id) throw new AppError(400, 'BAD_REQUEST', 'You cannot remove yourself');
+  const [u] = await db.select().from(users).where(eq(users.id, id));
+  if (!u || u.removedAt) throw notFound('User');
+  const [{ items }] = (await pg<{ items: number }[]>`select count(*)::int as items from nodes where owner_id = ${id}`) as unknown as [{ items: number }];
+  if (items > 0) {
+    if (!transferTo) throw new AppError(400, 'BAD_REQUEST', `This person owns ${items} item(s). Choose who gets them.`);
+    const [to] = await db.select().from(users).where(eq(users.id, transferTo));
+    if (!to?.active || to.removedAt || to.id === id) throw new AppError(400, 'BAD_REQUEST', 'Choose someone whose Drive access is on');
+  }
+  await pg.begin(async (tx) => {
+    if (items > 0) {
+      await tx`update nodes set owner_id = ${transferTo!}, updated_at = now() where owner_id = ${id}`;
+      // The new owner no longer needs shares on what is now theirs.
+      await tx`delete from shares s using nodes n where s.node_id = n.id and n.owner_id = ${transferTo!} and s.user_id = ${transferTo!}`;
+    }
+    await tx`delete from shares where user_id = ${id}`;
+    await tx`delete from stars where user_id = ${id}`;
+    await tx`delete from node_opens where user_id = ${id}`;
+    await tx`delete from rules where subject_type = 'user' and subject = ${id}`;
+    await tx`update sessions set revoked_at = now() where user_id = ${id} and revoked_at is null`;
+    await tx`update app_passwords set revoked_at = now() where user_id = ${id} and revoked_at is null`;
+    await tx`update api_keys set revoked_at = now() where user_id = ${id} and revoked_at is null`;
+    await tx`update users set name = 'Removed person', phone = null, email = null, mds_user_id = null, active = false,
+      role = 'user', webdav_enabled = false, quota_mb = null, removed_at = now() where id = ${id}`;
+  });
+  await audit(c, 'user_remove', id, { transferTo: transferTo ?? null, items, was: u.name });
+  return ok(c, { removed: true, transferred: items });
 });
