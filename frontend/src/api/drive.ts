@@ -1,4 +1,4 @@
-import { API_URL, ApiError, SESSION_HEADER, getSession, http } from './client';
+import { ApiError, http } from './client';
 
 export interface User {
   id: string;
@@ -18,6 +18,8 @@ export interface Item {
   previewUrl?: string;
   /** Trash only: the folder it was in. */
   parentName?: string;
+  /** Virus scan state (null when the scanner is off). */
+  scanStatus?: 'pending' | 'clean' | 'infected' | 'skipped' | 'error' | null;
   /** Recent only: when you last opened it. */
   openedAt?: string | null;
   mimeType: string | null;
@@ -100,33 +102,4 @@ export async function download(items: Item | Item[]) {
   if (list.length === 0) throw new ApiError(400, 'NOTHING', 'Web links cannot be downloaded');
   if (list.length === 1 && list[0]!.type === 'file') return saveUrl((await api.link(list[0]!.id)).downloadUrl);
   return saveUrl((await api.zip(list.map((i) => i.id))).url);
-}
-
-/** One file upload with progress. Resolves with the new item. */
-export function uploadFile(file: File, parentId: string | null, onProgress: (sent: number) => void) {
-  const xhr = new XMLHttpRequest();
-  const promise = new Promise<Item>((resolve, reject) => {
-    const qs = parentId ? `?parentId=${parentId}` : '';
-    xhr.open('PUT', `${API_URL}/drive/upload${qs}`);
-    const s = getSession();
-    if (s) xhr.setRequestHeader(SESSION_HEADER, s);
-    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-    xhr.upload.onprogress = (e) => onProgress(e.loaded);
-    xhr.onload = () => {
-      const body = (() => {
-        try {
-          return JSON.parse(xhr.responseText);
-        } catch {
-          return null;
-        }
-      })();
-      if (xhr.status >= 200 && xhr.status < 300 && body?.ok) resolve(body.data as Item);
-      else reject(new ApiError(xhr.status, body?.error?.code ?? 'UPLOAD_FAILED', body?.error?.message ?? `Upload failed (${xhr.status})`));
-    };
-    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'Upload stopped: cannot reach the server'));
-    xhr.onabort = () => reject(new ApiError(0, 'CANCELLED', 'Cancelled'));
-    xhr.send(file);
-  });
-  return { promise, cancel: () => xhr.abort() };
 }

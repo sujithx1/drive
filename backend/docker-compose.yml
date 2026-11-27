@@ -18,11 +18,13 @@ services:
     environment:
       PORT: "4800"
       LOCAL_STORAGE_DIR: /app/data/files
+      UPLOAD_TEMP_DIR: /app/data/uploads
     ports:
       - "4800:4800"
     volumes:
-      # Uploaded files when S3_ENDPOINT is empty. Back this folder up together with the database.
-      - ./data/files:/app/data/files
+      # data/files: uploaded files when S3_ENDPOINT is empty (back it up with the database).
+      # data/uploads: pieces of big uploads in progress (safe to lose).
+      - ./data:/app/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

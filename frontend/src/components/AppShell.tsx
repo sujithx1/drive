@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Clock, FolderPlus, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Clock, FolderPlus, FolderUp, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
 import { ActionsProvider, useActions } from '../lib/actions';
 import { bytes } from '../lib/format';
-import { addUploads, setUploadDoneHandler } from '../lib/uploads';
+import { addFolderUploads, addUploads, setUploadDoneHandler } from '../lib/uploads';
 import { CommandBox } from './CommandBox';
 import { DetailsPanel } from './DetailsPanel';
 import { Avatar } from './dialogs';
@@ -21,7 +21,7 @@ export interface Target {
   /** Which sidebar entry a folder belongs to. */
   root: 'my' | 'shared';
 }
-const TargetCtx = createContext<{ target: Target; setTarget: (t: Target) => void; openUpload: () => void } | null>(null);
+const TargetCtx = createContext<{ target: Target; setTarget: (t: Target) => void; openUpload: () => void; openFolderUpload: () => void } | null>(null);
 export const useTarget = () => useContext(TargetCtx)!;
 
 const myDrive: Target = { folderId: null, canAdd: true, label: 'My drive', root: 'my' };
@@ -31,7 +31,10 @@ export function AppShell() {
   const navigate = useNavigate();
   const [target, setTarget] = useState<Target>(myDrive);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const where = target.canAdd ? target : myDrive;
+  // React does not know this attribute; set it by hand.
+  useEffect(() => folderInput.current?.setAttribute('webkitdirectory', ''));
 
   if (me.isLoading) {
     return (
@@ -57,7 +60,7 @@ export function AppShell() {
   }
 
   return (
-    <TargetCtx.Provider value={{ target, setTarget, openUpload: () => fileInput.current?.click() }}>
+    <TargetCtx.Provider value={{ target, setTarget, openUpload: () => fileInput.current?.click(), openFolderUpload: () => folderInput.current?.click() }}>
       <ActionsProvider>
         <Shell where={where} />
         <input
@@ -71,6 +74,17 @@ export function AppShell() {
             e.target.value = '';
           }}
         />
+        <input
+          ref={folderInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            if (files.length) void addFolderUploads(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })), where.folderId);
+            e.target.value = '';
+          }}
+        />
       </ActionsProvider>
     </TargetCtx.Provider>
   );
@@ -80,7 +94,7 @@ function Shell({ where }: { where: Target }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const actions = useActions();
-  const { target, openUpload } = useTarget();
+  const { target, openUpload, openFolderUpload } = useTarget();
   const user = qc.getQueryData<{ id: string; name: string; role: string }>(['me'])!;
   const usage = useQuery({ queryKey: ['usage'], queryFn: api.usage });
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -114,6 +128,7 @@ function Shell({ where }: { where: Target }) {
   const newItems: (MenuItem | 'sep')[] = [
     { label: `New folder in ${where.label}`, icon: <FolderPlus size={15} />, onSelect: () => actions.ask({ kind: 'folder', parentId: where.folderId, label: where.label }) },
     { label: `Upload files to ${where.label}`, icon: <Upload size={15} />, onSelect: openUpload },
+    { label: `Upload folder to ${where.label}`, icon: <FolderUp size={15} />, onSelect: openFolderUpload },
     'sep',
     { label: 'Link to a web page…', icon: <Link2 size={15} />, onSelect: () => actions.ask({ kind: 'link', parentId: where.folderId, label: where.label }) },
   ];

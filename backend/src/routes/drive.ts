@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { fileToken, zipToken } from '../auth/links';
 import { env } from '../config/env';
+import * as chunked from '../services/chunked';
 import * as drive from '../services/drive';
 import { badRequest, ok } from '../utils/response';
 import { parseBody } from '../utils/validate';
@@ -62,6 +63,25 @@ driveRoutes.post('/drive/nodes/:id/open', async (c) => {
   const { node } = await drive.requireNode(c.req.param('id'), c.get('user'));
   await drive.recordOpen(node.id, c.get('user'));
   return ok(c, { url: node.url });
+});
+
+// ---------- big files, in pieces ----------
+
+const startBody = z.object({ name: z.string().min(1).max(255), size: z.number().int().min(0), type: z.string().max(200).default(''), parentId: z.string().uuid().nullish() });
+driveRoutes.post('/drive/uploads', async (c) => {
+  const b = await parseBody(c, startBody);
+  return ok(c, await chunked.startChunked({ ...b, parentId: b.parentId ?? null }, c.get('user')), 201);
+});
+driveRoutes.get('/drive/uploads/:id', async (c) => ok(c, await chunked.chunkStatus(c.req.param('id'), c.get('user'))));
+driveRoutes.put('/drive/uploads/:id/chunks/:n', async (c) => {
+  const body = c.req.raw.body;
+  if (!body) throw badRequest('The piece is empty');
+  return ok(c, await chunked.putChunk(c.req.param('id'), Number(c.req.param('n')), body, c.get('user')));
+});
+driveRoutes.post('/drive/uploads/:id/complete', async (c) => ok(c, await chunked.completeChunked(c.req.param('id'), c.get('user')), 201));
+driveRoutes.delete('/drive/uploads/:id', async (c) => {
+  await chunked.cancelChunked(c.req.param('id'), c.get('user'));
+  return ok(c, { cancelled: true });
 });
 
 /** A zip of the chosen files and folders: returns a short-lived download URL. */

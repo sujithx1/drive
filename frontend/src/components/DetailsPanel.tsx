@@ -8,6 +8,14 @@ import { FileIcon } from './FileIcon';
 import { Button, IconButton, Spinner } from './ui';
 import { useQueryClient } from '@tanstack/react-query';
 
+const scanText: Record<string, string> = {
+  pending: 'Running…',
+  clean: 'No threats found',
+  infected: 'Blocked: harmful file',
+  skipped: 'Not scanned (too large)',
+  error: 'Could not be scanned',
+};
+
 const typeName = (type: string, mime: string | null) =>
   type === 'folder' ? 'Folder' : type === 'link' ? 'Web link' : mime ? mime.replace(/^application\//, '').replace(/^(\w+)\/(.+)$/, (_, a: string, b: string) => `${b.toUpperCase()} ${a}`) : 'File';
 
@@ -67,6 +75,7 @@ export function DetailsPanel({ id }: { id: string }) {
               <Row k="Your access" v={d.role === 'owner' ? 'Owner' : d.role === 'editor' ? 'Can edit' : 'Can view'} />
               <Row k="Location" v={location} />
               {item.type === 'file' && <Row k="Size" v={bytes(item.size)} />}
+              {item.type === 'file' && item.scanStatus && <Row k="Virus scan" v={scanText[item.scanStatus]} />}
               <Row k="Modified" v={fullDate(item.updatedAt)} />
               <Row k="Created" v={fullDate(item.createdAt)} />
             </dl>

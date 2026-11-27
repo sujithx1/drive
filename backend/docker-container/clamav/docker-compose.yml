@@ -1,0 +1,34 @@
+# ClamAV virus scanner for Drive uploads — OPTIONAL.
+#
+# Without it, uploads are not scanned. Use it when files come from outside the company
+# (suppliers, customers, email attachments) and you want harmful files blocked before
+# anyone opens them. A file the scanner flags stays in the list, but its contents are
+# deleted and it cannot be opened or downloaded.
+#
+#   docker compose up -d     # start (from this folder); the first start downloads the
+#                            # virus definitions and takes a few minutes before it answers
+#   docker compose logs -f   # watch it get ready ("clamd started")
+#   docker compose down      # stop
+#
+# Matching backend/.env lines:
+#   CLAMAV_HOST=localhost      (from the API container: host.docker.internal)
+#   CLAMAV_PORT=3310
+#   CLAMAV_MAX_MB=100          (bigger files are skipped; raise StreamMaxLength below with it)
+#
+# It needs about 1.5 GB of memory. Definitions update by themselves every few hours.
+name: drive-clamav
+
+services:
+  clamav:
+    container_name: drive-clamav
+    # The Debian build runs on both Intel/AMD and ARM servers (the plain clamav image is Intel/AMD only).
+    image: clamav/clamav-debian:1.4
+    environment:
+      CLAMD_CONF_StreamMaxLength: ${CLAMAV_MAX_MB:-100}M
+      CLAMD_CONF_MaxFileSize: ${CLAMAV_MAX_MB:-100}M
+      CLAMD_CONF_MaxScanSize: ${CLAMAV_MAX_MB:-100}M
+    ports:
+      - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
+    volumes:
+      - ./data:/var/lib/clamav
+    restart: unless-stopped

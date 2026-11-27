@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { zipStream } from '../services/zip';
 import { fileFor, zipEntries } from '../services/drive';
 import { AppError } from '../utils/response';
+import { storage } from '../storage';
 
 /**
  * GET /files/:id?t=<token>[&download=1] — the bytes of a file. No sign-in header: the token
@@ -32,19 +33,33 @@ fileRoutes.get('/files/zip/:token', async (c) => {
 fileRoutes.get('/files/:id', async (c) => {
   const id = c.req.param('id');
   if (!checkFileToken(id, c.req.query('t'))) throw new AppError(403, 'LINK_EXPIRED', 'This link has expired. Open the file again.');
-  const { node, body } = await fileFor(id);
+  const { node, key } = await fileFor(id);
   const download = c.req.query('download') === '1';
   let type = node.mimeType || 'application/octet-stream';
   if (!download && UNSAFE_INLINE.test(type)) type = 'text/plain; charset=utf-8';
+  // Range requests let a video jump to any point without loading what comes before.
+  const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header('range') ?? '');
+  let part: { start: number; end: number } | undefined;
+  if (range && node.size > 0) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, node.size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), node.size - 1) : node.size - 1;
+    if (start > end || start >= node.size) {
+      return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${node.size}` } });
+    }
+    part = { start, end };
+  }
+  const body = storage.get(key, part);
   const ascii = node.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   const headers: Record<string, string> = {
     'Content-Type': type,
-    'Content-Length': String(node.size),
+    'Content-Length': String(part ? part.end - part.start + 1 : node.size),
+    'Accept-Ranges': 'bytes',
+    ...(part ? { 'Content-Range': `bytes ${part.start}-${part.end}/${node.size}` } : {}),
     'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(node.name)}`,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, max-age=600',
   };
   // The browser's PDF viewer refuses to run in a sandboxed page, so PDFs go without it.
   if (type !== 'application/pdf') headers['Content-Security-Policy'] = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'";
-  return new Response(body, { headers });
+  return new Response(body, { status: part ? 206 : 200, headers });
 });

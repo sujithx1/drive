@@ -3,7 +3,8 @@ import { env } from '../config/env';
 import { db, pg } from '../db';
 import { nodes, shares, stars, type Node, type User } from '../db/schema';
 import { newStorageKey, storage } from '../storage';
-import { badRequest, forbidden, notFound } from '../utils/response';
+import { queueScan } from './scan';
+import { AppError, badRequest, forbidden, notFound } from '../utils/response';
 
 /**
  * Drive rules, kept small:
@@ -30,6 +31,8 @@ export interface Item {
   ownerName: string;
   starred: boolean;
   shared: boolean;
+  /** Virus scan state (null when the scanner is off). */
+  scanStatus: 'pending' | 'clean' | 'infected' | 'skipped' | 'error' | null;
   /** Trash: the folder it was in ('My drive' at the top). */
   parentName?: string;
   /** Recent: when this person last opened it. */
@@ -37,7 +40,7 @@ export interface Item {
 }
 
 const cols = (me: string) => pg`
-  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.size::float8 as size, n.parent_id as "parentId",
+  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.scan_status as "scanStatus", n.size::float8 as size, n.parent_id as "parentId",
   n.created_at as "createdAt", n.updated_at as "updatedAt", n.trashed_at as "trashedAt",
   n.owner_id as "ownerId", u.name as "ownerName",
   exists(select 1 from stars s where s.node_id = n.id and s.user_id = ${me}) as starred,
@@ -236,7 +239,7 @@ export async function zipEntries(ids: string[], user: User) {
 }
 
 export async function uploadFile(
-  input: { name: string; parentId?: string | null; type: string; body: ReadableStream<Uint8Array> },
+  input: { name: string; parentId?: string | null; type: string; body: ReadableStream<Uint8Array>; size?: number },
   user: User,
 ) {
   const parent = await targetFolder(input.parentId, user);
@@ -249,6 +252,7 @@ export async function uploadFile(
       .values({ ownerId: user.id, parentId: parent, type: 'file', name: await freeName(name, parent, user.id), mimeType: input.type, size, storageKey: key })
       .returning();
     if (parent) await db.update(nodes).set({ updatedAt: new Date() }).where(eq(nodes.id, parent));
+    await queueScan(row!.id, size);
     return row!;
   } catch (err) {
     await storage.delete(key);
@@ -398,6 +402,7 @@ export async function fileFor(nodeId: string) {
     .select()
     .from(nodes)
     .where(and(eq(nodes.id, nodeId), eq(nodes.type, 'file'), isNull(nodes.trashedAt)));
+  if (node?.scanStatus === 'infected') throw new AppError(403, 'BLOCKED', 'The virus scanner blocked this file. It cannot be opened or downloaded; ask the owner to delete it.');
   if (!node?.storageKey) throw notFound('File');
-  return { node, body: storage.get(node.storageKey) };
+  return { node, key: node.storageKey };
 }

@@ -15,6 +15,13 @@
       "when": 1795776261451,
       "tag": "0001_links_and_opens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795776914572,
+      "tag": "0002_scan_status",
+      "breakpoints": true
     }
   ]
 }

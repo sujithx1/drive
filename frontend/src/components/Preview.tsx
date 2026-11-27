@@ -1,19 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { ChevronLeft, ChevronRight, Download, Minus, Plus, ShieldAlert, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, download, type Item } from '../api/drive';
 import { bytes, fullDate, previewKind } from '../lib/format';
 import { FileIcon } from './FileIcon';
 import { Button, IconButton, Spinner } from './ui';
 
+// pdf.js is large: loaded only when someone opens a PDF.
+const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.PdfViewer })));
+
 /** Opens a file in the browser. ← → step through the files in the list, Esc closes. */
 export function Preview({ files, index, onIndex, onClose }: { files: Item[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const item = files[index]!;
-  const link = useQuery({ queryKey: ['link', item.id], queryFn: () => api.link(item.id), staleTime: 5 * 60_000 });
+  const blocked = item.scanStatus === 'infected';
+  const link = useQuery({ queryKey: ['link', item.id], queryFn: () => api.link(item.id), staleTime: 5 * 60_000, retry: false, enabled: !blocked });
   const kind = previewKind(item.mimeType, item.name);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
       if (e.key === 'ArrowRight' && index < files.length - 1) onIndex(index + 1);
@@ -33,12 +38,15 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
           <div className="truncate text-[14px] font-medium">{item.name}</div>
           <div className="text-[12px] text-white/50 tabular">
             {bytes(item.size)} · {fullDate(item.updatedAt)}
+            {item.scanStatus === 'pending' && ' · Virus scan running'}
           </div>
         </div>
-        <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch(() => {})}>
-          <Download size={16} />
-          <span className="hidden sm:inline">Download</span>
-        </Button>
+        {!blocked && (
+          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch(() => {})}>
+            <Download size={16} />
+            <span className="hidden sm:inline">Download</span>
+          </Button>
+        )}
       </header>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4 sm:px-14">
@@ -47,12 +55,18 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             <ChevronLeft size={22} />
           </NavButton>
         )}
-        {link.isLoading ? (
+        {blocked ? (
+          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+            <ShieldAlert size={40} className="text-[#f0786b]" />
+            <p className="text-[15px] font-medium">The virus scanner blocked this file</p>
+            <p className="text-[13px] text-white/60">It cannot be opened or downloaded. Ask the owner to delete it, and tell IT where it came from.</p>
+          </div>
+        ) : link.isLoading ? (
           <Spinner />
         ) : link.error ? (
           <p className="text-white/70">{(link.error as Error).message}</p>
         ) : (
-          <Body kind={kind} url={link.data!.url} item={item} />
+          <Body key={item.id} kind={kind} url={link.data!.url} item={item} />
         )}
         {index < files.length - 1 && (
           <NavButton side="right" onClick={() => onIndex(index + 1)}>
@@ -79,9 +93,13 @@ function NavButton({ side, onClick, children }: { side: 'left' | 'right'; onClic
 function Body({ kind, url, item }: { kind: ReturnType<typeof previewKind>; url: string; item: Item }) {
   switch (kind) {
     case 'image':
-      return <img src={url} alt={item.name} className="max-h-full max-w-full object-contain" />;
+      return <ImageViewer url={url} name={item.name} />;
     case 'pdf':
-      return <iframe src={url} title={item.name} className="h-full w-full max-w-5xl rounded bg-white" />;
+      return (
+        <Suspense fallback={<Spinner />}>
+          <PdfViewer url={url} />
+        </Suspense>
+      );
     case 'video':
       return <video src={url} controls className="max-h-full max-w-full" />;
     case 'audio':
@@ -99,6 +117,83 @@ function Body({ kind, url, item }: { kind: ReturnType<typeof previewKind>; url: 
         </div>
       );
   }
+}
+
+/** Zoom with + − 0 or the buttons; drag to move around a zoomed image. */
+function ImageViewer({ url, name }: { url: string; name: string }) {
+  const [zoom, setZoom] = useState<number | 'fit'>('fit');
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+
+  const fitScale = () => {
+    const el = box.current;
+    if (!el || !natural) return 1;
+    return Math.min(1, el.clientWidth / natural.w, el.clientHeight / natural.h);
+  };
+  const scale = zoom === 'fit' ? fitScale() : zoom;
+  const change = (f: number) => setZoom(Math.max(0.1, Math.min(8, scale * f)));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('input')) return;
+      if (e.key === '+' || e.key === '=') change(1.25);
+      if (e.key === '-') change(0.8);
+      if (e.key === '0') setZoom('fit');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="mx-auto mb-2 flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[13px]">
+        <button aria-label="Zoom out" title="Zoom out (−)" className="rounded p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(0.8)}>
+          <Minus size={15} />
+        </button>
+        <span className="w-12 text-center tabular">{Math.round(scale * 100)}%</span>
+        <button aria-label="Zoom in" title="Zoom in (+)" className="rounded p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(1.25)}>
+          <Plus size={15} />
+        </button>
+        <button className="rounded px-2 py-1 hover:bg-white/10" onClick={() => setZoom('fit')} title="Fit (0)">
+          Fit
+        </button>
+        <button className="rounded px-2 py-1 hover:bg-white/10" onClick={() => setZoom(1)}>
+          100%
+        </button>
+      </div>
+      <div
+        ref={box}
+        className={`flex min-h-0 flex-1 overflow-auto ${zoom !== 'fit' && scale > fitScale() ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        onWheel={(e) => {
+          if (!e.ctrlKey) return;
+          e.preventDefault();
+          change(e.deltaY < 0 ? 1.1 : 0.9);
+        }}
+        onPointerDown={(e) => {
+          const el = box.current!;
+          drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d || !box.current) return;
+          box.current.scrollLeft = d.left - (e.clientX - d.x);
+          box.current.scrollTop = d.top - (e.clientY - d.y);
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerLeave={() => (drag.current = null)}
+      >
+        <img
+          src={url}
+          alt={name}
+          draggable={false}
+          onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          style={natural ? { width: natural.w * scale, height: natural.h * scale, maxWidth: 'none' } : { maxWidth: '100%', maxHeight: '100%' }}
+          className="m-auto shrink-0 select-none"
+        />
+      </div>
+    </div>
+  );
 }
 
 const TEXT_LIMIT = 512 * 1024;

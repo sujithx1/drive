@@ -31,6 +31,9 @@ export const nodes = pgTable(
     size: bigint('size', { mode: 'number' }).notNull().default(0),
     /** Where the bytes are in storage (files only). */
     storageKey: text('storage_key'),
+    /** Virus scan: null = not scanned (scanner off), 'pending', 'clean', 'infected', 'skipped' (too big), 'error'. */
+    scanStatus: text('scan_status'),
+    scanResult: text('scan_result'),
     trashedAt: timestamp('trashed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

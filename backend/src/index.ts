@@ -9,7 +9,9 @@ import { authRoutes } from './routes/auth';
 import { driveRoutes } from './routes/drive';
 import { fileRoutes } from './routes/files';
 import { userRoutes } from './routes/users';
+import { sweepChunked } from './services/chunked';
 import { purgeOldTrash } from './services/drive';
+import { resumePendingScans, scannerOn } from './services/scan';
 import { storage } from './storage';
 import { AppError, fail, ok } from './utils/response';
 
@@ -61,7 +63,9 @@ if (import.meta.main) {
   const sweep = () => purgeOldTrash().then((n) => n && console.log(`Removed ${n} old item(s) from the trash`)).catch((e) => console.error('trash sweep failed', e));
   setTimeout(sweep, 30_000);
   setInterval(sweep, 60 * 60_000);
-  console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR})`);
+  setInterval(() => void sweepChunked().catch(() => {}), 60 * 60_000);
+  void resumePendingScans().catch((e) => console.error('scan resume failed', e));
+  console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR}; virus scan: ${scannerOn() ? `${env.CLAMAV_HOST}:${env.CLAMAV_PORT}` : 'off'})`);
 }
 
 export default import.meta.main

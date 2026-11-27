@@ -22,7 +22,14 @@ const schema = z.object({
   S3_REGION: z.string().default('us-east-1'),
   LOCAL_STORAGE_DIR: z.string().default('./data/files'),
 
-  MAX_UPLOAD_MB: z.coerce.number().default(1024),
+  MAX_UPLOAD_MB: z.coerce.number().default(1536),
+  /** Pieces of big uploads wait here until the last one arrives. */
+  UPLOAD_TEMP_DIR: z.string().default('./data/uploads'),
+  /** ClamAV (docker-container/clamav). Empty host = uploads are not scanned. */
+  CLAMAV_HOST: z.string().default(''),
+  CLAMAV_PORT: z.coerce.number().default(3310),
+  /** Files larger than this are not sent to the scanner (marked "not scanned: too large"). */
+  CLAMAV_MAX_MB: z.coerce.number().default(100),
   TRASH_DAYS: z.coerce.number().default(30),
 });
 

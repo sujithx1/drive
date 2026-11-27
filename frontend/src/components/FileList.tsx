@@ -117,7 +117,7 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
   };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('input, select, textarea, [role="menu"]')) return;
+    if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, [role="menu"]')) return;
     const n = items.length;
     if (!n) return;
     const step = { ArrowDown: columns(), ArrowUp: -columns(), ArrowRight: layout === 'grid' ? 1 : 0, ArrowLeft: layout === 'grid' ? -1 : 0 }[e.key];
@@ -251,6 +251,7 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
                   <span className="truncate text-[13.5px]">{item.name}</span>
                   {item.shared && <Users size={13} className="shrink-0 text-faint" aria-label="Shared" />}
                   {item.starred && <Star size={13} className="shrink-0 fill-current text-[#c99a2e]" aria-label="Starred" />}
+                  <ScanChip status={item.scanStatus} />
                 </span>
                 <span className="hidden truncate text-[13px] text-muted sm:block">{trash ? item.parentName : showOwner ? (item.ownerId === meId ? 'me' : item.ownerName) : ''}</span>
                 <span className="text-[13px] text-muted tabular" title={fullDate(date(item))}>
@@ -289,6 +290,7 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
               <div className="flex items-center gap-2 px-2.5 py-2">
                 <FileIcon item={item} size={16} />
                 <span className="min-w-0 flex-1 truncate text-[13px]">{item.name}</span>
+                <ScanChip status={item.scanStatus} />
                 <IconButton label="More actions" className="-mr-1 size-7 opacity-60 group-hover:opacity-100" onClick={(e) => menuFromEvent(e, item, true)}>
                   <MoreHorizontal size={15} />
                 </IconButton>
@@ -312,4 +314,11 @@ function SortHead({ label, by, sort, onSort, disabled }: { label: string; by: So
       {active && (sort.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
     </button>
   );
+}
+
+/** Virus scan state, shown only when it matters. */
+export function ScanChip({ status }: { status?: Item['scanStatus'] }) {
+  if (status === 'infected') return <span className="shrink-0 rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-medium text-danger">Blocked</span>;
+  if (status === 'pending') return <span className="shrink-0 text-[11px] text-faint">Scanning…</span>;
+  return null;
 }

@@ -13,11 +13,32 @@ export interface Storage {
   readonly kind: 'local' | 's3';
   /** Writes the stream and returns how many bytes were stored. */
   put(key: string, body: ReadableStream<Uint8Array>, type: string): Promise<number>;
-  /** A body for a Response (streams, never loads the whole file). */
-  get(key: string): Blob | ReadableStream<Uint8Array>;
+  /** A body for a Response (streams, never loads the whole file). range: bytes start..end, inclusive. */
+  get(key: string, range?: { start: number; end: number }): Blob | ReadableStream<Uint8Array>;
   delete(key: string): Promise<void>;
   /** Quick check for /health. */
   ping(): Promise<boolean>;
+}
+
+/**
+ * Copies a stream into a writer piece by piece. (Bun.write(path, new Response(stream)) hangs for
+ * streams built in JavaScript in Bun 1.3, so writes go through a writer instead.)
+ */
+async function pipe(body: ReadableStream<Uint8Array>, sink: { write(b: Uint8Array): unknown; flush(): unknown; end(): unknown }) {
+  const reader = body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value?.length) {
+        sink.write(value);
+        await sink.flush();
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  await sink.end();
 }
 
 function localStorage(root: string): Storage {
@@ -32,10 +53,10 @@ function localStorage(root: string): Storage {
     async put(key, body) {
       const p = pathOf(key);
       await mkdir(dirname(p), { recursive: true });
-      await Bun.write(p, new Response(body));
+      await pipe(body, Bun.file(p).writer());
       return Bun.file(p).size;
     },
-    get: (key) => Bun.file(pathOf(key)),
+    get: (key, range) => (range ? Bun.file(pathOf(key)).slice(range.start, range.end + 1) : Bun.file(pathOf(key))),
     async delete(key) {
       await rm(pathOf(key), { force: true });
     },
@@ -58,12 +79,12 @@ function s3Storage(): Storage {
     kind: 's3',
     async put(key, body, type) {
       const file = client.file(key, { type });
-      await file.write(new Response(body));
+      await pipe(body, file.writer({ type, partSize: 8 * 1024 * 1024 }));
       return (await file.stat()).size;
     },
     // Streamed through the API: passing the S3 file itself to a Response makes Bun answer with a
     // redirect to S3, which browsers cannot reach when SeaweedFS is internal.
-    get: (key) => client.file(key).stream(),
+    get: (key, range) => (range ? client.file(key).slice(range.start, range.end + 1) : client.file(key)).stream(),
     async delete(key) {
       await client.file(key).delete().catch(() => {});
     },

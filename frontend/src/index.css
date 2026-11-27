@@ -72,3 +72,29 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* PDF text layer (selectable text over the drawn page; Find marks matches). */
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+.pdf-text span,
+.pdf-text br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdf-text span.hit {
+  background: rgba(255, 196, 0, 0.45);
+  border-radius: 2px;
+}
+.pdf-text ::selection {
+  background: rgba(31, 111, 92, 0.3);
+}

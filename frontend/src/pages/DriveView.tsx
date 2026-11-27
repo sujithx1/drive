@@ -5,9 +5,9 @@ import { useEffect, useState, type DragEvent } from 'react';
 import { api, type Item, type Listing, type View } from '../api/drive';
 import { useTarget } from '../components/AppShell';
 import { FileList, type Layout } from '../components/FileList';
-import { Button, IconButton, Menu, Spinner, cx } from '../components/ui';
+import { Button, IconButton, Menu, Spinner, cx, useToast } from '../components/ui';
 import { useActions } from '../lib/actions';
-import { addUploads } from '../lib/uploads';
+import { addFolderUploads, addUploads, filesFromDrop } from '../lib/uploads';
 
 type Where = { view: View } | { folderId: string } | { search: string };
 
@@ -58,6 +58,7 @@ export function LayoutSwitch({ layout, onChange }: { layout: Layout; onChange: (
 
 export function DriveView(where: Where) {
   const actions = useActions();
+  const toast = useToast();
   const { setTarget, openUpload } = useTarget();
   const key = 'folderId' in where ? where.folderId : 'search' in where ? `search:${where.search}` : where.view;
   const list = useQuery({
@@ -88,8 +89,13 @@ export function DriveView(where: Where) {
     e.preventDefault();
     setDragging(false);
     if (!canAdd) return;
-    const dropped = [...e.dataTransfer.files];
-    if (dropped.length) addUploads(dropped, folder?.id ?? null);
+    const target = folder?.id ?? null;
+    filesFromDrop(e.dataTransfer)
+      .then((entries) => {
+        if (entries.some((x) => x.path.includes('/'))) return addFolderUploads(entries, target);
+        if (entries.length) addUploads(entries.map((x) => x.file), target);
+      })
+      .catch((err: Error) => toast(err.message, 'error'));
   };
 
   // The current folder as an item, for its own menu.
