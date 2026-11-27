@@ -10,8 +10,16 @@ export interface User {
 
 export interface Item {
   id: string;
-  type: 'folder' | 'file';
+  type: 'folder' | 'file' | 'link';
   name: string;
+  /** Saved web address (links only). */
+  url: string | null;
+  /** Images only: a short-lived URL for thumbnails. */
+  previewUrl?: string;
+  /** Trash only: the folder it was in. */
+  parentName?: string;
+  /** Recent only: when you last opened it. */
+  openedAt?: string | null;
   mimeType: string | null;
   size: number;
   parentId: string | null;
@@ -51,6 +59,10 @@ export const api = {
   usage: () => http.get<{ used: number; files: number; inTrash: number; storage: 'local' | 's3' }>('/drive/usage'),
 
   createFolder: (name: string, parentId: string | null) => http.post<Item>('/drive/folders', { name, parentId }),
+  createLink: (name: string, url: string, parentId: string | null) => http.post<Item>('/drive/links', { name, url, parentId }),
+  openLink: (id: string) => http.post<{ url: string }>(`/drive/nodes/${id}/open`),
+  details: (id: string) => http.get<{ item: Item; role: Role; root: View; path: { id: string; name: string }[] }>(`/drive/nodes/${id}`),
+  zip: (ids: string[]) => http.post<{ url: string; files: number }>('/drive/zip', { ids }),
   rename: (id: string, name: string) => http.patch<Item>(`/drive/nodes/${id}`, { name }),
   move: (id: string, parentId: string | null) => http.patch<Item>(`/drive/nodes/${id}`, { parentId }),
   trash: (id: string) => http.post(`/drive/nodes/${id}/trash`),
@@ -70,15 +82,24 @@ export const api = {
   updateUser: (id: string, patch: { role?: 'admin' | 'user'; active?: boolean }) => http.patch<User>(`/admin/users/${id}`, patch),
 };
 
-/** Downloads a file with the browser's own download (no loading into memory). */
-export async function download(item: Item) {
-  const { downloadUrl } = await api.link(item.id);
+const saveUrl = (href: string) => {
   const a = document.createElement('a');
-  a.href = downloadUrl;
+  a.href = href;
   a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   a.remove();
+};
+
+/**
+ * Downloads with the browser's own download (no loading into memory): one file as itself,
+ * anything else (several items, folders) as one zip.
+ */
+export async function download(items: Item | Item[]) {
+  const list = (Array.isArray(items) ? items : [items]).filter((i) => i.type !== 'link');
+  if (list.length === 0) throw new ApiError(400, 'NOTHING', 'Web links cannot be downloaded');
+  if (list.length === 1 && list[0]!.type === 'file') return saveUrl((await api.link(list[0]!.id)).downloadUrl);
+  return saveUrl((await api.zip(list.map((i) => i.id))).url);
 }
 
 /** One file upload with progress. Resolves with the new item. */

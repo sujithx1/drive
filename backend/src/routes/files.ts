@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
-import { checkFileToken } from '../auth/links';
-import { fileFor } from '../services/drive';
+import { checkFileToken, zipFor } from '../auth/links';
+import { db } from '../db';
+import { users } from '../db/schema';
+import { eq } from 'drizzle-orm';
+import { zipStream } from '../services/zip';
+import { fileFor, zipEntries } from '../services/drive';
 import { AppError } from '../utils/response';
 
 /**
@@ -11,6 +15,19 @@ export const fileRoutes = new Hono();
 
 // Types that could run script if shown inline on the API's own address are shown as text.
 const UNSAFE_INLINE = /^(text\/html|application\/xhtml|image\/svg|text\/xml|application\/xml|application\/javascript|text\/javascript)/i;
+
+/** GET /files/zip/:token — the zip made by POST /drive/zip (access is checked again here). */
+fileRoutes.get('/files/zip/:token', async (c) => {
+  const z = zipFor(c.req.param('token'));
+  if (!z) throw new AppError(403, 'LINK_EXPIRED', 'This download link has expired. Start the download again.');
+  const [user] = await db.select().from(users).where(eq(users.id, z.userId));
+  if (!user?.active) throw new AppError(403, 'LINK_EXPIRED', 'This download link has expired.');
+  const entries = await zipEntries(z.ids, user);
+  const name = `drive-${new Date().toISOString().slice(0, 10)}.zip`;
+  return new Response(zipStream(entries), {
+    headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },
+  });
+});
 
 fileRoutes.get('/files/:id', async (c) => {
   const id = c.req.param('id');

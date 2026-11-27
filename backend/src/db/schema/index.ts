@@ -22,9 +22,11 @@ export const nodes = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     ownerId: uuid('owner_id').notNull().references(() => users.id),
     parentId: uuid('parent_id').references((): AnyPgColumn => nodes.id, { onDelete: 'cascade' }),
-    /** 'folder' | 'file' */
+    /** 'folder' | 'file' | 'link' (a saved web address) */
     type: text('type').notNull(),
     name: text('name').notNull(),
+    /** The web address of a 'link'. */
+    url: text('url'),
     mimeType: text('mime_type'),
     size: bigint('size', { mode: 'number' }).notNull().default(0),
     /** Where the bytes are in storage (files only). */
@@ -59,6 +61,17 @@ export const stars = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.nodeId] })],
+);
+
+/** When a person last opened (or downloaded) an item: feeds Recent. One row per person and item. */
+export const nodeOpens = pgTable(
+  'node_opens',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    nodeId: uuid('node_id').notNull().references(() => nodes.id, { onDelete: 'cascade' }),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.nodeId] }), index('node_opens_recent_idx').on(t.userId, t.openedAt)],
 );
 
 export type User = typeof users.$inferSelect;

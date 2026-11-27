@@ -4,6 +4,9 @@ import { AppShell } from './components/AppShell';
 import { Admin } from './pages/Admin';
 import { AuthCallback } from './pages/AuthCallback';
 import { DriveView } from './pages/DriveView';
+import { FilePage } from './pages/FilePage';
+import { Help } from './pages/Help';
+import { Home } from './pages/Home';
 import { SignIn } from './pages/SignIn';
 
 const rootRoute = createRootRoute({ component: Outlet });
@@ -27,7 +30,8 @@ const appRoute = createRoute({
   component: AppShell,
 });
 
-const myRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: () => <DriveView view="my" /> });
+const homeRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: Home });
+const myRoute = createRoute({ getParentRoute: () => appRoute, path: '/my', component: () => <DriveView view="my" /> });
 const sharedRoute = createRoute({ getParentRoute: () => appRoute, path: '/shared', component: () => <DriveView view="shared" /> });
 const recentRoute = createRoute({ getParentRoute: () => appRoute, path: '/recent', component: () => <DriveView view="recent" /> });
 const starredRoute = createRoute({ getParentRoute: () => appRoute, path: '/starred', component: () => <DriveView view="starred" /> });
@@ -42,6 +46,15 @@ const folderRoute = createRoute({
   },
 });
 
+const fileRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/file/$fileId',
+  component: function File() {
+    const { fileId } = fileRoute.useParams();
+    return <FilePage key={fileId} fileId={fileId} />;
+  },
+});
+
 const searchRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/search',
@@ -52,12 +65,13 @@ const searchRoute = createRoute({
   },
 });
 
+const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: Help });
 const adminRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin', component: Admin });
 
 const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
-  appRoute.addChildren([myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, searchRoute, adminRoute]),
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

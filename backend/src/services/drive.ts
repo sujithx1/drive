@@ -17,8 +17,9 @@ export const roleName = (r: number) => (r >= 3 ? 'owner' : r === 2 ? 'editor' : 
 
 export interface Item {
   id: string;
-  type: 'folder' | 'file';
+  type: 'folder' | 'file' | 'link';
   name: string;
+  url: string | null;
   mimeType: string | null;
   size: number;
   parentId: string | null;
@@ -29,10 +30,14 @@ export interface Item {
   ownerName: string;
   starred: boolean;
   shared: boolean;
+  /** Trash: the folder it was in ('My drive' at the top). */
+  parentName?: string;
+  /** Recent: when this person last opened it. */
+  openedAt?: string | null;
 }
 
 const cols = (me: string) => pg`
-  n.id, n.type, n.name, n.mime_type as "mimeType", n.size::float8 as size, n.parent_id as "parentId",
+  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.size::float8 as size, n.parent_id as "parentId",
   n.created_at as "createdAt", n.updated_at as "updatedAt", n.trashed_at as "trashedAt",
   n.owner_id as "ownerId", u.name as "ownerName",
   exists(select 1 from stars s where s.node_id = n.id and s.user_id = ${me}) as starred,
@@ -85,16 +90,19 @@ export async function listView(view: View, user: User): Promise<Item[]> {
         where n.trashed_at is null and n.owner_id <> ${me}
           and exists(select 1 from shares s where s.node_id = n.id and s.user_id = ${me}) ${order}`;
     case 'recent':
-      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
-        where n.type = 'file' and n.trashed_at is null
-          and (n.owner_id = ${me} or exists(select 1 from shares s where s.node_id = n.id and s.user_id = ${me}))
-        order by n.updated_at desc limit 50`;
+      // Files and links this person opened, plus their own files that changed lately.
+      return pg<Item[]>`select ${cols(me)}, o.opened_at as "openedAt" from nodes n join users u on u.id = n.owner_id
+        left join node_opens o on o.node_id = n.id and o.user_id = ${me}
+        where n.type <> 'folder' and n.trashed_at is null
+          and (o.node_id is not null or n.owner_id = ${me}) and node_role(n.id, ${me}) > 0
+        order by greatest(coalesce(o.opened_at, 'epoch'), case when n.owner_id = ${me} then n.updated_at else 'epoch' end) desc
+        limit 50`;
     case 'starred':
       return pg<Item[]>`select ${cols(me)} from stars st join nodes n on n.id = st.node_id join users u on u.id = n.owner_id
         where st.user_id = ${me} and n.trashed_at is null and node_role(n.id, ${me}) > 0 ${order}`;
     case 'trash':
       // Only the top of each trashed group (a trashed folder hides what was trashed with it).
-      return pg<Item[]>`select ${cols(me)} from nodes n join users u on u.id = n.owner_id
+      return pg<Item[]>`select ${cols(me)}, coalesce(p.name, 'My drive') as "parentName" from nodes n join users u on u.id = n.owner_id
         left join nodes p on p.id = n.parent_id
         where n.trashed_at is not null and node_role(n.id, ${me}) = 3
           and (p.id is null or p.trashed_at is null or p.trashed_at <> n.trashed_at)
@@ -177,6 +185,54 @@ export async function createFolder(name: string, parentId: string | null | undef
     .values({ ownerId: user.id, parentId: parent, type: 'folder', name: await freeName(cleanName(name), parent, user.id) })
     .returning();
   return row!;
+}
+
+export async function createLink(name: string, url: string, parentId: string | null | undefined, user: User) {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    throw badRequest('Enter a full web address, starting with https://');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw badRequest('Only http and https addresses can be saved');
+  const parent = await targetFolder(parentId, user);
+  const clean = cleanName(name || u.hostname);
+  const [row] = await db
+    .insert(nodes)
+    .values({ ownerId: user.id, parentId: parent, type: 'link', name: await freeName(clean, parent, user.id), url: u.toString() })
+    .returning();
+  return row!;
+}
+
+/** Remembers that this person opened an item (for Recent). */
+export async function recordOpen(nodeId: string, user: User) {
+  await pg`insert into node_opens (user_id, node_id, opened_at) values (${user.id}, ${nodeId}, now())
+    on conflict (user_id, node_id) do update set opened_at = now()`;
+}
+
+/** Every file under the chosen items, with its path inside the zip. */
+export async function zipEntries(ids: string[], user: User) {
+  if (!ids.length || ids.length > 500) throw badRequest('Choose between 1 and 500 items');
+  for (const id of ids) await requireNode(id, user);
+  const rows = await pg<{ path: string; key: string; size: number }[]>`
+    with recursive tree as (
+      select id, type, storage_key, name::text as path from nodes where id in ${pg(ids)} and trashed_at is null
+      union all
+      select n.id, n.type, n.storage_key, t.path || '/' || n.name from nodes n join tree t on n.parent_id = t.id
+      where n.trashed_at is null
+    ) select t.path, t.storage_key as key, n.size::float8 as size from tree t join nodes n on n.id = t.id
+      where t.type = 'file' and t.storage_key is not null order by t.path`;
+  // Two chosen items with the same name would clash inside the zip: number the later ones.
+  const seen = new Set<string>();
+  return rows.map((r) => {
+    let path = r.path;
+    for (let i = 1; seen.has(path.toLowerCase()); i++) {
+      const [stem, ext] = splitName(r.path);
+      path = `${stem} (${i})${ext}`;
+    }
+    seen.add(path.toLowerCase());
+    return { ...r, path };
+  });
 }
 
 export async function uploadFile(

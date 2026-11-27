@@ -25,3 +25,18 @@ export function checkFileToken(nodeId: string, token: string | undefined): boole
   const got = Buffer.from(sig);
   return want.length === got.length && timingSafeEqual(want, got);
 }
+
+/** Zip downloads: the chosen items are kept here for a short while under a random token. */
+const zips = new Map<string, { ids: string[]; userId: string; exp: number }>();
+
+export function zipToken(ids: string[], userId: string): string {
+  const token = randomBytes(18).toString('base64url');
+  zips.set(token, { ids, userId, exp: Date.now() + LINK_SECONDS * 1000 });
+  for (const [k, v] of zips) if (v.exp < Date.now()) zips.delete(k);
+  return token;
+}
+
+export function zipFor(token: string) {
+  const z = zips.get(token);
+  return z && z.exp > Date.now() ? z : null;
+}

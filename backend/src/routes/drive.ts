@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { fileToken } from '../auth/links';
+import { fileToken, zipToken } from '../auth/links';
 import { env } from '../config/env';
 import * as drive from '../services/drive';
 import { badRequest, ok } from '../utils/response';
@@ -10,28 +10,67 @@ export const driveRoutes = new Hono();
 
 const views = ['my', 'shared', 'recent', 'starred', 'trash'] as const;
 
+/** Images in a list get a short-lived URL, so the grid can show thumbnails without extra calls. */
+const IMAGE = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/;
+function withThumbs<T extends { id: string; type: string; mimeType: string | null }>(apiBase: string, items: T[]) {
+  return items.map((i) => (i.type === 'file' && IMAGE.test(i.mimeType ?? '') ? { ...i, previewUrl: `${apiBase}/files/${i.id}?t=${fileToken(i.id)}` } : i));
+}
+const apiBaseOf = (url: string) => {
+  const u = new URL(url);
+  return `${u.origin}${u.pathname.replace(/\/drive\/.*$/, '')}`;
+};
+
 /** A list: one of the views, or the inside of a folder (?folder=<id>). */
 driveRoutes.get('/drive/list', async (c) => {
   const folder = c.req.query('folder');
-  if (folder) return ok(c, await drive.listFolder(folder, c.get('user')));
+  const base = apiBaseOf(c.req.url);
+  if (folder) {
+    const r = await drive.listFolder(folder, c.get('user'));
+    return ok(c, { ...r, items: withThumbs(base, r.items) });
+  }
   const view = (c.req.query('view') ?? 'my') as drive.View;
   if (!views.includes(view)) throw badRequest('Unknown view');
-  return ok(c, { folder: null, root: view, path: [], items: await drive.listView(view, c.get('user')) });
+  return ok(c, { folder: null, root: view, path: [], items: withThumbs(base, await drive.listView(view, c.get('user'))) });
 });
 
 driveRoutes.get('/drive/search', async (c) => {
   const q = (c.req.query('q') ?? '').trim();
-  return ok(c, q.length < 2 ? [] : await drive.search(q, c.get('user')));
+  return ok(c, q.length < 2 ? [] : withThumbs(apiBaseOf(c.req.url), await drive.search(q, c.get('user'))));
 });
 
 driveRoutes.get('/drive/usage', async (c) => ok(c, await drive.usage(c.get('user'))));
 
-driveRoutes.get('/drive/nodes/:id', async (c) => ok(c, await drive.itemDetails(c.req.param('id'), c.get('user'))));
+driveRoutes.get('/drive/nodes/:id', async (c) => {
+  const d = await drive.itemDetails(c.req.param('id'), c.get('user'));
+  return ok(c, { ...d, item: withThumbs(apiBaseOf(c.req.url), [d.item])[0] });
+});
 
 const folderBody = z.object({ name: z.string().min(1).max(200), parentId: z.string().uuid().nullish() });
 driveRoutes.post('/drive/folders', async (c) => {
   const b = await parseBody(c, folderBody);
   return ok(c, await drive.createFolder(b.name, b.parentId, c.get('user')), 201);
+});
+
+const linkBody = z.object({ name: z.string().max(200).default(''), url: z.string().min(4).max(2000), parentId: z.string().uuid().nullish() });
+driveRoutes.post('/drive/links', async (c) => {
+  const b = await parseBody(c, linkBody);
+  return ok(c, await drive.createLink(b.name, b.url, b.parentId, c.get('user')), 201);
+});
+
+/** Opening a saved web link (files are recorded when their link is made). */
+driveRoutes.post('/drive/nodes/:id/open', async (c) => {
+  const { node } = await drive.requireNode(c.req.param('id'), c.get('user'));
+  await drive.recordOpen(node.id, c.get('user'));
+  return ok(c, { url: node.url });
+});
+
+/** A zip of the chosen files and folders: returns a short-lived download URL. */
+const zipBody = z.object({ ids: z.array(z.string().uuid()).min(1).max(500) });
+driveRoutes.post('/drive/zip', async (c) => {
+  const { ids } = await parseBody(c, zipBody);
+  const entries = await drive.zipEntries(ids, c.get('user'));
+  if (!entries.length) throw badRequest('There are no files in what you chose');
+  return ok(c, { url: `${apiBaseOf(c.req.url)}/files/zip/${zipToken(ids, c.get('user').id)}`, files: entries.length });
 });
 
 /**
@@ -95,7 +134,8 @@ driveRoutes.delete('/drive/nodes/:id/star', async (c) => {
 driveRoutes.get('/drive/nodes/:id/link', async (c) => {
   const id = c.req.param('id');
   const { node } = await drive.requireNode(id, c.get('user'));
-  if (node.type !== 'file') throw badRequest('Folders cannot be downloaded');
+  if (node.type !== 'file') throw badRequest('Only files can be opened this way');
+  await drive.recordOpen(id, c.get('user'));
   const base = new URL(c.req.url);
   const url = `${base.origin}${base.pathname.replace(/\/drive\/nodes\/.+$/, '')}/files/${id}?t=${fileToken(id)}`;
   return ok(c, { url, downloadUrl: `${url}&download=1` });

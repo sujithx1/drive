@@ -13,7 +13,7 @@ export function UploadTray() {
   const failed = uploads.filter((u) => u.status === 'failed').length;
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-line bg-panel shadow-xl">
+    <div className="fixed right-4 bottom-20 z-40 md:bottom-4 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-line bg-panel shadow-xl">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <span className="flex-1 text-[13px] font-medium">
           {active ? `Uploading · ${done} of ${uploads.length}` : failed ? `${failed} upload${failed > 1 ? 's' : ''} failed` : `${done} uploaded`}

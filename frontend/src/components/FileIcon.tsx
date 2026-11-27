@@ -1,4 +1,4 @@
-import { File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation, type LucideIcon } from 'lucide-react';
+import { File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Link2, Presentation, type LucideIcon } from 'lucide-react';
 import type { Item } from '../api/drive';
 
 /** One quiet colour per kind of file, so a list is easy to scan. */
@@ -15,6 +15,7 @@ const kinds: { test: RegExp; icon: LucideIcon; color: string }[] = [
 
 export function FileIcon({ item, size = 18 }: { item: Pick<Item, 'type' | 'mimeType'>; size?: number }) {
   if (item.type === 'folder') return <Folder size={size} className="shrink-0" fill="#d9b25a" stroke="#b08a35" strokeWidth={1.5} />;
+  if (item.type === 'link') return <Link2 size={size} className="shrink-0" style={{ color: '#3567b0' }} strokeWidth={1.75} />;
   const k = kinds.find((k) => k.test.test(item.mimeType ?? ''));
   const Icon = k?.icon ?? File;
   return <Icon size={size} className="shrink-0" style={{ color: k?.color ?? 'var(--muted)' }} strokeWidth={1.75} />;

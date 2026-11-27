@@ -35,7 +35,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             {bytes(item.size)} · {fullDate(item.updatedAt)}
           </div>
         </div>
-        <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item)}>
+        <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch(() => {})}>
           <Download size={16} />
           <span className="hidden sm:inline">Download</span>
         </Button>
@@ -93,7 +93,7 @@ function Body({ kind, url, item }: { kind: ReturnType<typeof previewKind>; url: 
         <div className="flex flex-col items-center gap-3 text-center">
           <FileIcon item={item} size={44} />
           <p className="text-[14px] text-white/80">This file type cannot be shown in the browser.</p>
-          <Button variant="primary" onClick={() => download(item)}>
+          <Button variant="primary" onClick={() => download(item).catch(() => {})}>
             <Download size={16} /> Download
           </Button>
         </div>
