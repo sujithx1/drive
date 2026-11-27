@@ -85,6 +85,8 @@ export interface MenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Shown when pointing at a greyed-out item: why it is not available. */
+  hint?: string;
 }
 
 /** A small popup menu at a point (from a button, or a right-click). */
@@ -128,6 +130,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
             key={i}
             role="menuitem"
             disabled={it.disabled}
+            title={it.disabled ? it.hint : undefined}
             onClick={() => {
               onClose();
               it.onSelect();

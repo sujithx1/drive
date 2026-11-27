@@ -9,21 +9,23 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 const key = randomBytes(32);
 const LINK_SECONDS = 10 * 60;
 
-const sign = (nodeId: string, exp: number) => createHmac('sha256', key).update(`${nodeId}.${exp}`).digest('base64url');
+const sign = (nodeId: string, exp: number, mode: string) => createHmac('sha256', key).update(`${nodeId}.${exp}.${mode}`).digest('base64url');
 
-export function fileToken(nodeId: string): string {
+/** mode 'v' = view in the browser only; 'd' = may also download. */
+export function fileToken(nodeId: string, mode: 'v' | 'd' = 'v'): string {
   const exp = Math.floor(Date.now() / 1000) + LINK_SECONDS;
-  return `${exp}.${sign(nodeId, exp)}`;
+  return `${exp}.${mode}.${sign(nodeId, exp, mode)}`;
 }
 
-export function checkFileToken(nodeId: string, token: string | undefined): boolean {
-  if (!token) return false;
-  const [expRaw, sig] = token.split('.');
+/** The token's mode when it is valid for this file, else null. */
+export function checkFileToken(nodeId: string, token: string | undefined): 'v' | 'd' | null {
+  if (!token) return null;
+  const [expRaw, mode, sig] = token.split('.');
   const exp = Number(expRaw);
-  if (!sig || !Number.isFinite(exp) || exp < Date.now() / 1000) return false;
-  const want = Buffer.from(sign(nodeId, exp));
+  if (!sig || (mode !== 'v' && mode !== 'd') || !Number.isFinite(exp) || exp < Date.now() / 1000) return null;
+  const want = Buffer.from(sign(nodeId, exp, mode));
   const got = Buffer.from(sig);
-  return want.length === got.length && timingSafeEqual(want, got);
+  return want.length === got.length && timingSafeEqual(want, got) ? mode : null;
 }
 
 /** Zip downloads: the chosen items are kept here for a short while under a random token. */

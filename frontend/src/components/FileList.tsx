@@ -63,6 +63,7 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
   }, [items]);
 
   const chosen = items.filter((i) => selected.has(i.id));
+  const all = (cap: 'edit' | 'download' | 'share') => chosen.every((i) => !i.caps || i.caps[cap]);
   const files = useMemo(() => items.filter((i) => i.type === 'file'), [items]);
 
   const changeSort = (by: Sort['by']) => {
@@ -138,7 +139,7 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
     if (e.key === 'Escape') return setSelected(new Set());
     if (e.key === 'Delete' || e.key === 'Backspace') {
       const target = chosen.length ? chosen : current ? [current] : [];
-      if (target.length && !trash) actions.ask({ kind: 'trash', items: target });
+      if (target.length && !trash && target.every((i) => !i.caps || i.caps.edit)) actions.ask({ kind: 'trash', items: target });
       return;
     }
     if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
@@ -166,16 +167,16 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
         </>
       ) : (
         <>
-          <Button variant="ghost" onClick={() => actions.download(chosen)} disabled={chosen.every((i) => i.type === 'link')}>
+          <Button variant="ghost" onClick={() => actions.download(chosen)} disabled={chosen.every((i) => i.type === 'link') || !all('download')} title={!all('download') ? 'Not allowed by policy for some of these' : undefined}>
             <Download size={15} /> <span className="hidden sm:inline">Download</span>
           </Button>
-          <Button variant="ghost" onClick={() => actions.ask({ kind: 'share', items: chosen })}>
+          <Button variant="ghost" onClick={() => actions.ask({ kind: 'share', items: chosen })} disabled={!all('share')} title={!all('share') ? 'You may not share some of these' : undefined}>
             <Share2 size={15} /> <span className="hidden sm:inline">Share</span>
           </Button>
-          <Button variant="ghost" onClick={() => actions.ask({ kind: 'move', items: chosen })}>
+          <Button variant="ghost" onClick={() => actions.ask({ kind: 'move', items: chosen })} disabled={!all('edit')}>
             <FolderInput size={15} /> <span className="hidden sm:inline">Move</span>
           </Button>
-          <Button variant="ghost" className="text-danger" onClick={() => actions.ask({ kind: 'trash', items: chosen })}>
+          <Button variant="ghost" className="text-danger" onClick={() => actions.ask({ kind: 'trash', items: chosen })} disabled={!all('edit')}>
             <Trash2 size={15} /> <span className="hidden sm:inline">Trash</span>
           </Button>
         </>

@@ -32,9 +32,11 @@ fileRoutes.get('/files/zip/:token', async (c) => {
 
 fileRoutes.get('/files/:id', async (c) => {
   const id = c.req.param('id');
-  if (!checkFileToken(id, c.req.query('t'))) throw new AppError(403, 'LINK_EXPIRED', 'This link has expired. Open the file again.');
+  const mode = checkFileToken(id, c.req.query('t'));
+  if (!mode) throw new AppError(403, 'LINK_EXPIRED', 'This link has expired. Open the file again.');
   const { node, key } = await fileFor(id);
   const download = c.req.query('download') === '1';
+  if (download && mode !== 'd') throw new AppError(403, 'FORBIDDEN', 'Not allowed by policy: downloading this file is turned off for you');
   let type = node.mimeType || 'application/octet-stream';
   if (!download && UNSAFE_INLINE.test(type)) type = 'text/plain; charset=utf-8';
   // Range requests let a video jump to any point without loading what comes before.

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Clock, FolderPlus, FolderUp, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Clock, FolderPlus, FolderUp, ShieldCheck, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
@@ -95,7 +95,7 @@ function Shell({ where }: { where: Target }) {
   const navigate = useNavigate();
   const actions = useActions();
   const { target, openUpload, openFolderUpload } = useTarget();
-  const user = qc.getQueryData<{ id: string; name: string; role: string }>(['me'])!;
+  const user = qc.getQueryData<{ id: string; name: string; role: string; personal?: boolean }>(['me'])!;
   const usage = useQuery({ queryKey: ['usage'], queryFn: api.usage });
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; items: (MenuItem | 'sep')[] } | null>(null);
@@ -125,7 +125,8 @@ function Shell({ where }: { where: Target }) {
     }
   };
 
-  const newItems: (MenuItem | 'sep')[] = [
+  const viewOnly = !!user.personal;
+  const newItems: (MenuItem | 'sep')[] = viewOnly ? [{ label: 'Personal device: view only', disabled: true, onSelect: () => {} }] : [
     { label: `New folder in ${where.label}`, icon: <FolderPlus size={15} />, onSelect: () => actions.ask({ kind: 'folder', parentId: where.folderId, label: where.label }) },
     { label: `Upload files to ${where.label}`, icon: <Upload size={15} />, onSelect: openUpload },
     { label: `Upload folder to ${where.label}`, icon: <FolderUp size={15} />, onSelect: openFolderUpload },
@@ -179,15 +180,33 @@ function Shell({ where }: { where: Target }) {
         {user.role === 'admin' && (
           <>
             <div className="my-2 w-full border-t border-line" />
+            {!small && <p className="px-3 pb-1 text-[11px] font-medium text-faint">Admin</p>}
             <NavLink small={small} to="/admin" icon={<Users size={16} />} active={path === '/admin'}>
               People
+            </NavLink>
+            <NavLink small={small} to="/admin/rules" icon={<ShieldCheck size={16} />} active={path === '/admin/rules'}>
+              Access rules
+            </NavLink>
+            <NavLink small={small} to="/admin/links" icon={<Link2 size={16} />} active={path === '/admin/links'}>
+              External links
             </NavLink>
           </>
         )}
       </nav>
       {!small && usage.data && (
         <div className="mt-auto px-2 text-[12px] text-muted">
-          <div className="tabular">{bytes(usage.data.used)} used</div>
+          {usage.data.quota !== null && (
+            <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-hover" role="progressbar" aria-valuenow={Math.round((usage.data.used / usage.data.quota) * 100)}>
+              <div
+                className={cx('h-full rounded-full', usage.data.used / usage.data.quota > 0.9 ? 'bg-danger' : 'bg-accent')}
+                style={{ width: `${Math.min(100, (usage.data.used / usage.data.quota) * 100)}%` }}
+              />
+            </div>
+          )}
+          <div className="tabular">
+            {bytes(usage.data.used)}
+            {usage.data.quota !== null ? ` of ${bytes(usage.data.quota)}` : ''} used
+          </div>
           <div className="mt-0.5 text-faint">
             {usage.data.files} file{usage.data.files === 1 ? '' : 's'}
             {usage.data.inTrash > 0 && ` · ${bytes(usage.data.inTrash)} in trash`}
@@ -209,6 +228,9 @@ function Shell({ where }: { where: Target }) {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {user.personal && (
+            <div className="flex h-7 shrink-0 items-center justify-center bg-ink text-[12px] text-bg">Personal device · view only</div>
+          )}
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 sm:px-5">
             <IconButton label="Menu" className="md:hidden" onClick={() => setDrawer(true)}>
               <MenuIcon size={18} />

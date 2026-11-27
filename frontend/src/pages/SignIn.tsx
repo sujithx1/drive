@@ -12,6 +12,7 @@ export function SignIn() {
   const { r } = useSearch({ from: '/sign-in' });
   const config = useQuery({ queryKey: ['auth-config'], queryFn: api.config, retry: 1 });
   const [going, setGoing] = useState(false);
+  const [personal, setPersonal] = useState(false);
 
   useEffect(() => {
     if (getSession()) window.location.replace(r || '/');
@@ -20,6 +21,12 @@ export function SignIn() {
   const go = () => {
     if (!config.data) return;
     setGoing(true);
+    try {
+      if (personal) sessionStorage.setItem('drive:personal', '1');
+      else sessionStorage.removeItem('drive:personal');
+    } catch {
+      /* ignore */
+    }
     const back = new URL(CALLBACK_PATH, window.location.origin);
     if (r) back.searchParams.set('r', r);
     const u = new URL(config.data.mdsLoginUrl);
@@ -41,9 +48,18 @@ export function SignIn() {
         {config.error ? (
           <p className="rounded-md bg-danger-soft px-3 py-2 text-[13px] text-danger">{(config.error as Error).message}</p>
         ) : (
-          <Button variant="primary" className="h-11 w-full text-[14px]" disabled={!config.data || going} onClick={go}>
-            {going || config.isLoading ? <Spinner className="border-white/40 border-t-white" /> : 'Sign in with MDS'}
-          </Button>
+          <>
+            <label className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-panel p-3 text-[13px]">
+              <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} className="mt-0.5 accent-[var(--accent)]" />
+              <span>
+                This is a personal device
+                <span className="block text-[12px] text-muted">Your own phone or computer: view only, no downloads, everything you open is watermarked.</span>
+              </span>
+            </label>
+            <Button variant="primary" className="h-11 w-full text-[14px]" disabled={!config.data || going} onClick={go}>
+              {going || config.isLoading ? <Spinner className="border-white/40 border-t-white" /> : 'Sign in with MDS'}
+            </Button>
+          </>
         )}
       </div>
     </div>

@@ -4,6 +4,8 @@ import { db, pg } from '../db';
 import { nodes, shares, stars, type Node, type User } from '../db/schema';
 import { newStorageKey, storage } from '../storage';
 import { queueScan } from './scan';
+import { accessFor, accessForMany, type Caps } from './policy';
+import { quotaLeft } from './quota';
 import { AppError, badRequest, forbidden, notFound } from '../utils/response';
 
 /**
@@ -53,16 +55,39 @@ export async function roleOn(nodeId: string, userId: string): Promise<number> {
   return r?.role ?? 0;
 }
 
-/** The item, if it exists, is not in the trash, and the user has at least `min` on it. */
-export async function requireNode(nodeId: string, user: User, min: number = ROLE.viewer): Promise<{ node: Node; role: number }> {
+/**
+ * The item, if it exists and the user has at least `min` on it. Asking for editor also needs
+ * the "edit" ability (access rules can make a folder read-only, and personal devices are view only).
+ */
+export async function requireNode(nodeId: string, user: User, min: number = ROLE.viewer): Promise<{ node: Node; role: number; caps: Caps }> {
   if (!/^[0-9a-f-]{36}$/i.test(nodeId)) throw notFound();
   const [node] = await db.select().from(nodes).where(eq(nodes.id, nodeId));
   if (!node) throw notFound();
-  const role = await roleOn(nodeId, user.id);
+  const { role, caps } = await accessFor(nodeId, user);
   if (role === 0) throw notFound();
   if (node.trashedAt && min > ROLE.viewer) throw badRequest('This item is in the trash');
   if (role < min) throw forbidden(min >= ROLE.owner ? 'Only the owner can do this' : 'You can view this but not change it');
-  return { node, role };
+  if (min === ROLE.editor && !caps.edit) throw forbidden('Not allowed by policy: this item is view only for you');
+  return { node, role, caps };
+}
+
+/** The item, if the user may use one of the abilities on it (download, print, share, link). */
+export async function requireCap(nodeId: string, user: User, cap: keyof Caps) {
+  const r = await requireNode(nodeId, user);
+  if (!r.caps[cap]) {
+    const what = { edit: 'changing', download: 'downloading', print: 'printing', share: 'sharing', link: 'external links for' }[cap];
+    throw forbidden(`Not allowed by policy: ${what} this item is turned off for you`);
+  }
+  return r;
+}
+
+/** Adds the user's role and abilities to each item, so the app can show only what is allowed. */
+export async function withAccess<T extends { id: string }>(items: T[], user: User) {
+  const acc = await accessForMany(items.map((i) => i.id), user);
+  return items.map((i) => {
+    const a = acc.get(i.id)!;
+    return { ...i, role: a.roleName ?? 'none', caps: a.caps };
+  });
 }
 
 /** Breadcrumbs from the highest folder the user can see down to (and with) this one. */
@@ -82,7 +107,11 @@ async function pathOf(nodeId: string, userId: string) {
 
 export type View = 'my' | 'shared' | 'recent' | 'starred' | 'trash';
 
-export async function listView(view: View, user: User): Promise<Item[]> {
+export async function listView(view: View, user: User) {
+  return withAccess(await listViewRaw(view, user), user);
+}
+
+async function listViewRaw(view: View, user: User): Promise<Item[]> {
   const me = user.id;
   switch (view) {
     case 'my':
@@ -114,7 +143,7 @@ export async function listView(view: View, user: User): Promise<Item[]> {
 }
 
 export async function listFolder(folderId: string, user: User) {
-  const { node, role } = await requireNode(folderId, user);
+  const { node, role, caps } = await requireNode(folderId, user);
   if (node.type !== 'folder') throw badRequest('This is not a folder');
   if (node.trashedAt) throw badRequest('This folder is in the trash');
   const [items, where] = await Promise.all([
@@ -122,23 +151,23 @@ export async function listFolder(folderId: string, user: User) {
       where n.parent_id = ${folderId} and n.trashed_at is null ${order}`,
     pathOf(folderId, user.id),
   ]);
-  return { folder: { id: node.id, name: node.name, role: roleName(role) }, ...where, items };
+  return { folder: { id: node.id, name: node.name, role: roleName(role), caps, ownerId: node.ownerId }, ...where, items: await withAccess(items, user) };
 }
 
 export async function itemDetails(nodeId: string, user: User) {
-  const { role } = await requireNode(nodeId, user);
+  const { role, caps } = await requireNode(nodeId, user);
   const [[item], where] = await Promise.all([
     pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id where n.id = ${nodeId}`,
     pathOf(nodeId, user.id),
   ]);
-  return { item: item!, role: roleName(role), ...where };
+  return { item: { ...item!, role: roleName(role), caps }, role: roleName(role), caps, ...where };
 }
 
-export async function search(q: string, user: User): Promise<Item[]> {
+export async function search(q: string, user: User) {
   const term = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
-  return pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id
+  return withAccess(await pg<Item[]>`select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id
     where n.trashed_at is null and n.name ilike ${term} and node_role(n.id, ${user.id}) > 0
-    ${order} limit 100`;
+    ${order} limit 100`, user);
 }
 
 // ---------- names ----------
@@ -217,14 +246,17 @@ export async function recordOpen(nodeId: string, user: User) {
 export async function zipEntries(ids: string[], user: User) {
   if (!ids.length || ids.length > 500) throw badRequest('Choose between 1 and 500 items');
   for (const id of ids) await requireNode(id, user);
-  const rows = await pg<{ path: string; key: string; size: number }[]>`
+  const rows = await pg<{ id: string; path: string; key: string; size: number }[]>`
     with recursive tree as (
       select id, type, storage_key, name::text as path from nodes where id in ${pg(ids)} and trashed_at is null
       union all
       select n.id, n.type, n.storage_key, t.path || '/' || n.name from nodes n join tree t on n.parent_id = t.id
       where n.trashed_at is null
-    ) select t.path, t.storage_key as key, n.size::float8 as size from tree t join nodes n on n.id = t.id
+    ) select t.id, t.path, t.storage_key as key, n.size::float8 as size from tree t join nodes n on n.id = t.id
       where t.type = 'file' and t.storage_key is not null order by t.path`;
+  const access = await accessForMany(rows.map((r) => r.id), user);
+  const blocked = rows.filter((r) => !access.get(r.id)?.caps.download).length;
+  if (blocked) throw forbidden(`Not allowed by policy: you may not download ${blocked === rows.length ? 'these files' : `${blocked} of these ${rows.length} files`}`);
   // Two chosen items with the same name would clash inside the zip: number the later ones.
   const seen = new Set<string>();
   return rows.map((r) => {
@@ -244,8 +276,14 @@ export async function uploadFile(
 ) {
   const parent = await targetFolder(input.parentId, user);
   const name = cleanName(input.name);
+  const left = await quotaLeft(user);
+  if (input.size !== undefined && input.size > left) throw storageFull();
   const key = newStorageKey();
   const size = await storage.put(key, input.body, input.type);
+  if (size > left) {
+    await storage.delete(key);
+    throw storageFull();
+  }
   try {
     const [row] = await db
       .insert(nodes)
@@ -259,6 +297,8 @@ export async function uploadFile(
     throw err;
   }
 }
+
+const storageFull = () => new AppError(413, 'STORAGE_FULL', 'Your storage is full. Delete files (and empty the trash) or ask an admin for more space.');
 
 export async function renameNode(nodeId: string, name: string, user: User) {
   const { node } = await requireNode(nodeId, user, ROLE.editor);
@@ -366,7 +406,9 @@ export async function usage(user: User) {
     .select({ inTrash: dsql<number>`coalesce(sum(${nodes.size}), 0)::float8` })
     .from(nodes)
     .where(and(eq(nodes.ownerId, user.id), dsql`${nodes.trashedAt} is not null`));
-  return { used: r?.used ?? 0, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: storage.kind };
+  const left = await quotaLeft(user);
+  const used = r?.used ?? 0;
+  return { used, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: storage.kind, quota: Number.isFinite(left) ? used + left : null };
 }
 
 // ---------- sharing ----------
@@ -376,13 +418,13 @@ export async function listShares(nodeId: string, user: User) {
   const people = await pg<{ userId: string; name: string; phone: string | null; role: string }[]>`
     select s.user_id as "userId", u.name, u.phone, s.role from shares s join users u on u.id = s.user_id
     where s.node_id = ${nodeId} order by u.name`;
-  const [owner] = await pg<{ userId: string; name: string; phone: string | null }[]>`
-    select id as "userId", name, phone from users where id = ${node.ownerId}`;
+  const [owner] = await pg<{ userId: string; name: string; phone: string | null; email: string | null }[]>`
+    select id as "userId", name, phone, email from users where id = ${node.ownerId}`;
   return { owner, people };
 }
 
 export async function share(nodeId: string, userId: string, role: 'viewer' | 'editor', user: User) {
-  const { node } = await requireNode(nodeId, user, ROLE.owner);
+  const { node } = await requireCap(nodeId, user, 'share');
   if (userId === node.ownerId) throw badRequest('That person owns this already');
   await db
     .insert(shares)
@@ -391,9 +433,29 @@ export async function share(nodeId: string, userId: string, role: 'viewer' | 'ed
 }
 
 export async function unshare(nodeId: string, userId: string, user: User) {
-  // The owner removes anyone; a person may also remove themselves.
-  if (userId !== user.id) await requireNode(nodeId, user, ROLE.owner);
+  // Whoever may share removes anyone; a person may also remove themselves.
+  if (userId !== user.id) await requireCap(nodeId, user, 'share');
   await db.delete(shares).where(and(eq(shares.nodeId, nodeId), eq(shares.userId, userId)));
+}
+
+/**
+ * Gives an item (and what the old owner owned inside it) to someone else. The old owner keeps
+ * edit access. Only the owner (or an admin) can do this.
+ */
+export async function transferOwnership(nodeId: string, toUserId: string, user: User) {
+  const { node } = await requireNode(nodeId, user);
+  if (node.ownerId !== user.id && user.role !== 'admin') throw forbidden('Only the owner can give this away');
+  if (toUserId === node.ownerId) throw badRequest('That person owns this already');
+  const [to] = await pg<{ id: string; active: boolean }[]>`select id, active from users where id = ${toUserId}`;
+  if (!to?.active) throw badRequest('Pick someone whose Drive access is on');
+  const from = node.ownerId;
+  await pg.begin(async (tx) => {
+    await tx`update nodes set owner_id = ${toUserId}, updated_at = now()
+      where owner_id = ${from} and id in (${subtree(nodeId)})`;
+    await tx`delete from shares where node_id = ${nodeId} and user_id = ${toUserId}`;
+    await tx`insert into shares (node_id, user_id, role) values (${nodeId}, ${from}, 'editor')
+      on conflict (node_id, user_id) do update set role = 'editor'`;
+  });
 }
 
 /** A file's bytes, for the download / preview route. */

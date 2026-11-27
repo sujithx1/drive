@@ -34,7 +34,7 @@ export function Home() {
       <h1 className="text-[20px] font-semibold tracking-tight">
         {greeting}, {me?.name.split(' ')[0]}
       </h1>
-      <div className="mt-4 mb-8 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className={`mt-4 mb-8 grid grid-cols-1 gap-2 sm:grid-cols-3 ${me?.personal ? 'hidden' : ''}`}>
         {quick.map((q) => (
           <button key={q.label} onClick={q.run} className="flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-left text-[13.5px] hover:border-faint hover:bg-hover">
             <span className="text-accent">{q.icon}</span>

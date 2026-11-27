@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Copy, Download, ExternalLink, FolderInput, Info, Pencil, RotateCcw, Share2, Star, StarOff, Trash2 } from 'lucide-react';
+import { Copy, Download, ExternalLink, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { api, download, type Item, type Role, type User } from '../api/drive';
 import { ConfirmDialog, LinkDialog, MoveDialog, NameDialog, ShareDialog, errText, itemsLabel } from '../components/dialogs';
 import { Preview } from '../components/Preview';
 import { ShortcutsDialog } from '../components/Shortcuts';
+import { RequestAccessDialog, RulesDialog, ShareLinkDialog, TransferDialog } from '../components/security';
 import { useToast, type MenuItem } from '../components/ui';
 
 /**
@@ -17,7 +18,8 @@ type Ask =
   | { kind: 'move' | 'share' | 'trash' | 'delete'; items: Item[] }
   | { kind: 'empty' }
   | { kind: 'folder' | 'link'; parentId: string | null; label: string }
-  | { kind: 'shortcuts' };
+  | { kind: 'shortcuts' }
+  | { kind: 'shareLink' | 'transfer' | 'rules' | 'request'; item: Item };
 
 interface Actions {
   open: (item: Item, siblings?: Item[]) => void;
@@ -113,19 +115,30 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         ];
       }
       const me = qc.getQueryData<User>(['me']);
-      const mine = item.ownerId === me?.id || ctx.folderRole === 'owner';
+      // Abilities come with each item; without them (older answers) fall back to ownership.
+      const caps = item.caps ?? { edit: true, download: true, print: true, share: item.ownerId === me?.id || ctx.folderRole === 'owner', link: false };
+      const policy = 'Not allowed by policy';
+      const viewable = item.type === 'file' && /^(application\/pdf|image\/|text\/(plain|markdown))/.test(item.mimeType ?? '');
       return [
         { label: item.type === 'link' ? 'Open link' : 'Open', icon: <ExternalLink size={15} />, onSelect: () => open(item) },
-        ...(item.type !== 'link' ? [{ label: item.type === 'folder' ? 'Download as zip' : 'Download', icon: <Download size={15} />, onSelect: () => dl([item]) }] : []),
+        ...(item.type !== 'link'
+          ? [{ label: item.type === 'folder' ? 'Download as zip' : 'Download', icon: <Download size={15} />, disabled: !caps.download, hint: policy, onSelect: () => dl([item]) }]
+          : []),
         { label: 'Details', icon: <Info size={15} />, onSelect: () => showDetails(item.id) },
         { label: 'Copy link', icon: <Copy size={15} />, onSelect: () => copyLink(item) },
         'sep',
-        { label: 'Share', icon: <Share2 size={15} />, disabled: !mine, onSelect: () => setAsking({ kind: 'share', items: [item] }) },
+        { label: 'Share', icon: <Share2 size={15} />, disabled: !caps.share, hint: policy, onSelect: () => setAsking({ kind: 'share', items: [item] }) },
+        ...(viewable && caps.link ? [{ label: 'Share link…', icon: <LinkIcon size={15} />, onSelect: () => setAsking({ kind: 'shareLink', item }) }] : []),
         { label: item.starred ? 'Remove star' : 'Add star', icon: item.starred ? <StarOff size={15} /> : <Star size={15} />, onSelect: () => star([item], !item.starred) },
-        { label: 'Rename', icon: <Pencil size={15} />, onSelect: () => setAsking({ kind: 'rename', item }) },
-        { label: 'Move to…', icon: <FolderInput size={15} />, onSelect: () => setAsking({ kind: 'move', items: [item] }) },
+        { label: 'Rename', icon: <Pencil size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'rename', item }) },
+        { label: 'Move to…', icon: <FolderInput size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'move', items: [item] }) },
+        ...(item.role === 'viewer' ? [{ label: 'Request edit access', icon: <KeyRound size={15} />, onSelect: () => setAsking({ kind: 'request', item }) }] : []),
+        ...(item.ownerId === me?.id || me?.role === 'admin'
+          ? [{ label: 'Transfer ownership…', icon: <UserRoundCog size={15} />, onSelect: () => setAsking({ kind: 'transfer', item }) }]
+          : []),
+        ...(me?.role === 'admin' ? [{ label: 'Access rules…', icon: <ShieldCheck size={15} />, onSelect: () => setAsking({ kind: 'rules', item }) }] : []),
         'sep',
-        { label: 'Move to trash', icon: <Trash2 size={15} />, danger: true, onSelect: () => setAsking({ kind: 'trash', items: [item] }) },
+        { label: 'Move to trash', icon: <Trash2 size={15} />, danger: true, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'trash', items: [item] }) },
       ];
     };
     return { open, download: dl, star, restore, copyLink, ask: setAsking, detailsId, showDetails, menuFor, refresh };
@@ -214,6 +227,10 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         />
       )}
       {a?.kind === 'shortcuts' && <ShortcutsDialog onClose={close} />}
+      {a?.kind === 'shareLink' && <ShareLinkDialog item={a.item} onClose={close} />}
+      {a?.kind === 'transfer' && <TransferDialog item={a.item} onClose={close} />}
+      {a?.kind === 'rules' && <RulesDialog item={a.item} onClose={close} />}
+      {a?.kind === 'request' && <RequestAccessDialog item={a.item} onClose={close} />}
     </Ctx.Provider>
   );
 }

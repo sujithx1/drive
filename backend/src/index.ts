@@ -9,6 +9,8 @@ import { authRoutes } from './routes/auth';
 import { driveRoutes } from './routes/drive';
 import { fileRoutes } from './routes/files';
 import { userRoutes } from './routes/users';
+import { adminRoutes } from './routes/admin';
+import { linkRoutes, publicRoutes } from './routes/links';
 import { sweepChunked } from './services/chunked';
 import { purgeOldTrash } from './services/drive';
 import { resumePendingScans, scannerOn } from './services/scan';
@@ -40,11 +42,14 @@ api.get('/health', async (c) => {
 });
 api.route('/', authRoutes);
 api.route('/', fileRoutes);
+api.route('/', publicRoutes);
 
 const signedIn = new Hono();
 signedIn.use('*', authMiddleware);
 signedIn.route('/', driveRoutes);
+signedIn.route('/', linkRoutes);
 signedIn.route('/', userRoutes);
+signedIn.route('/', adminRoutes);
 api.route('/', signedIn);
 
 app.route('/api/v1', api);

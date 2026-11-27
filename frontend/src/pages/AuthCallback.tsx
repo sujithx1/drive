@@ -23,8 +23,15 @@ export function AuthCallback() {
       return;
     }
     setSession(id);
+    let personal = false;
+    try {
+      personal = sessionStorage.getItem('drive:personal') === '1';
+      sessionStorage.removeItem('drive:personal');
+    } catch {
+      /* ignore */
+    }
     api
-      .startSession()
+      .startSession(personal)
       .then((user) => {
         qc.setQueryData(['me'], user);
         window.location.replace(safeBack);

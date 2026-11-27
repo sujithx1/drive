@@ -98,3 +98,34 @@ body {
 .pdf-text ::selection {
   background: rgba(31, 111, 92, 0.3);
 }
+
+/* Printing from the viewer: only the file (with its watermark); a notice when not allowed. */
+@media print {
+  html.previewing body * {
+    visibility: hidden;
+  }
+  html.previewing .print-area,
+  html.previewing .print-area * {
+    visibility: visible;
+  }
+  html.previewing .print-area {
+    position: absolute;
+    inset: 0;
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  html.previewing .print-area .overflow-auto {
+    overflow: visible !important;
+    height: auto !important;
+  }
+  html.no-print body {
+    display: none;
+  }
+  html.no-print::after {
+    content: 'Printing is not allowed by policy for this file.';
+    display: block;
+    padding: 2rem;
+    font: 16px system-ui, sans-serif;
+  }
+}

@@ -67,7 +67,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   const json = (await res.json().catch(() => null)) as { ok: boolean; data?: T; error?: { code: string; message: string } } | null;
   if (!res.ok || !json?.ok) {
     const err = new ApiError(res.status, json?.error?.code ?? `HTTP_${res.status}`, json?.error?.message ?? `The server answered ${res.status}`);
-    if (res.status === 401 && !path.startsWith('/auth/')) goToSignIn();
+    if (res.status === 401 && !path.startsWith('/auth/') && !path.startsWith('/public/')) goToSignIn();
     throw err;
   }
   return json.data as T;

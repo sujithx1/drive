@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, Copy, FolderInput, FolderPlus, Info, LayoutGrid, List, Pencil, Search, Share2, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, FolderInput, FolderPlus, Info, LayoutGrid, List, Pencil, Search, Share2, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState, type DragEvent } from 'react';
-import { api, type Item, type Listing, type View } from '../api/drive';
+import { api, type Item, type Listing, type User, type View } from '../api/drive';
 import { useTarget } from '../components/AppShell';
 import { FileList, type Layout } from '../components/FileList';
 import { Button, IconButton, Menu, Spinner, cx, useToast } from '../components/ui';
@@ -73,7 +73,8 @@ export function DriveView(where: Where) {
 
   const isTrash = 'view' in where && where.view === 'trash';
   const folder = list.data?.folder ?? null;
-  const canAdd = 'folderId' in where ? folder?.role === 'owner' || folder?.role === 'editor' : 'view' in where && where.view === 'my';
+  const me = useQueryClient().getQueryData<User>(['me']);
+  const canAdd = me?.personal ? false : 'folderId' in where ? !!folder?.caps.edit : 'view' in where && where.view === 'my';
   const kind = 'folderId' in where ? 'folder' : 'search' in where ? 'search' : where.view;
   const root = list.data?.root === 'shared' ? 'shared' : 'my';
 
@@ -81,6 +82,11 @@ export function DriveView(where: Where) {
     if ('folderId' in where && folder) setTarget({ folderId: folder.id, canAdd, label: folder.name, root });
     else setTarget({ folderId: null, canAdd: true, label: 'My drive', root: 'my' });
   }, [folder?.id, folder?.name, canAdd, root, setTarget]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The current folder as an item, for its own menu.
+  const folderItem: Item | null = folder && list.data
+    ? ({ id: folder.id, type: 'folder', name: folder.name, ownerId: folder.ownerId, parentId: null, role: folder.role, caps: folder.caps } as Item)
+    : null;
 
   const f = filter.trim().toLowerCase();
   const items = (list.data?.items ?? []).filter((i) => !f || i.name.toLowerCase().includes(f));
@@ -98,8 +104,6 @@ export function DriveView(where: Where) {
       .catch((err: Error) => toast(err.message, 'error'));
   };
 
-  // The current folder as an item, for its own menu.
-  const folderItem: Item | null = folder && list.data ? ({ id: folder.id, type: 'folder', name: folder.name, ownerId: '', parentId: null } as Item) : null;
 
   return (
     <div
@@ -147,8 +151,15 @@ export function DriveView(where: Where) {
             <LayoutSwitch layout={layout} onChange={setLayout} />
           </div>
         </div>
-        {'folderId' in where && folder?.role === 'viewer' && (
-          <p className="mb-3 rounded-md bg-hover px-3 py-2 text-[13px] text-muted">You can view this folder. Ask the owner for edit access to add files.</p>
+        {'folderId' in where && folder && !canAdd && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-hover px-3 py-2 text-[13px] text-muted">
+            {me?.personal ? 'Personal device: view only.' : folder.role === 'viewer' ? 'You can view this folder but not add to it.' : 'Not allowed by policy: this folder is view only for you.'}
+            {folder.role === 'viewer' && !me?.personal && folderItem && (
+              <button className="text-accent hover:underline" onClick={() => actions.ask({ kind: 'request', item: folderItem })}>
+                Request edit access
+              </button>
+            )}
+          </p>
         )}
         {isTrash && items.length > 0 && <p className="mb-3 text-[13px] text-muted">Items in the trash are deleted for good after 30 days.</p>}
 
@@ -191,10 +202,11 @@ export function DriveView(where: Where) {
           at={folderMenu}
           onClose={() => setFolderMenu(null)}
           items={[
-            { label: 'Share', icon: <Share2 size={15} />, disabled: folder?.role !== 'owner', onSelect: () => actions.ask({ kind: 'share', items: [folderItem] }) },
+            { label: 'Share', icon: <Share2 size={15} />, disabled: !folder?.caps.share, hint: 'Not allowed by policy', onSelect: () => actions.ask({ kind: 'share', items: [folderItem] }) },
             { label: 'Rename', icon: <Pencil size={15} />, disabled: !canAdd, onSelect: () => actions.ask({ kind: 'rename', item: folderItem }) },
             { label: 'Move to…', icon: <FolderInput size={15} />, disabled: !canAdd, onSelect: () => actions.ask({ kind: 'move', items: [folderItem] }) },
             { label: 'Details', icon: <Info size={15} />, onSelect: () => actions.showDetails(folderItem.id) },
+            ...(me?.role === 'admin' ? [{ label: 'Access rules…', icon: <ShieldCheck size={15} />, onSelect: () => actions.ask({ kind: 'rules', item: folderItem }) }] : []),
             { label: 'Copy link', icon: <Copy size={15} />, onSelect: () => actions.copyLink(folderItem) },
           ]}
         />

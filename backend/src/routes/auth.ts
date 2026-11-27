@@ -2,13 +2,17 @@ import { Hono } from 'hono';
 import { logoutMdsSession, mdsLoginPage } from '../auth/mds';
 import { forgetSession, localUserFor, mdsUserFor } from '../auth/sessions';
 import { env } from '../config/env';
-import { authMiddleware, credentialOf } from '../middlewares/auth';
+import { eq } from 'drizzle-orm';
+import { db } from '../db';
+import { sessions } from '../db/schema';
+import { authMiddleware, credentialOf, hashSession, sessionRow, type Viewer } from '../middlewares/auth';
 import type { User } from '../db/schema';
 import { AppError, ok } from '../utils/response';
 
 export const authRoutes = new Hono();
 
 export const publicUser = (u: User) => ({ id: u.id, name: u.name, phone: u.phone, email: u.email, role: u.role });
+const me = (u: Viewer) => ({ ...publicUser(u), personal: u.personal });
 
 /**
  * Sign-in is MDS only (same as hrms-v2). The web app sends the person to the MDS login page;
@@ -17,13 +21,26 @@ export const publicUser = (u: User) => ({ id: u.id, name: u.name, phone: u.phone
  */
 authRoutes.get('/auth/config', (c) => ok(c, { mdsLoginUrl: mdsLoginPage(), clientId: env.AUTH_CLIENT_ID }));
 
-/** Called once right after MDS hands the web app a session: checks it and links the account. */
+/**
+ * Called once right after MDS hands the web app a session: checks it, links the account and
+ * records the sign-in ({ personal: true } = a personal device: view only, everything watermarked).
+ */
 authRoutes.post('/auth/session', async (c) => {
   const token = credentialOf(c);
   if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in');
+  const body = (await c.req.json().catch(() => ({}))) as { personal?: unknown };
   forgetSession(token);
   const user = await localUserFor(await mdsUserFor(token), { signIn: true });
-  return ok(c, { user: publicUser(user) });
+  const [old] = await db.select().from(sessions).where(eq(sessions.sessionHash, hashSession(token)));
+  if (old?.revokedAt) {
+    // MDS hands back the same session id while its own sign-in lives: end it so the next try gets a new one.
+    await logoutMdsSession(token);
+    throw new AppError(401, 'SESSION_ENDED', 'This sign-in was ended. Sign in again.');
+  }
+  const personal = body.personal === true;
+  if (old) await db.update(sessions).set({ personal, lastSeenAt: new Date() }).where(eq(sessions.id, old.id));
+  const s = old ? { ...old, personal } : await sessionRow(c, token, user, personal);
+  return ok(c, { user: me({ ...user, personal: s.personal, sessionId: s.id }) });
 });
 
 /** Signs out here and in every MDS app. */
@@ -32,9 +49,10 @@ authRoutes.post('/auth/logout', async (c) => {
   let ssoEnded = false;
   if (token) {
     forgetSession(token);
+    await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.sessionHash, hashSession(token)));
     ssoEnded = await logoutMdsSession(token);
   }
   return ok(c, { loggedOut: true, ssoEnded });
 });
 
-authRoutes.get('/auth/me', authMiddleware, (c) => ok(c, { user: publicUser(c.get('user')) }));
+authRoutes.get('/auth/me', authMiddleware, (c) => ok(c, { user: me(c.get('user')) }));

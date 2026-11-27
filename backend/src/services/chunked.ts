@@ -2,7 +2,8 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { env } from '../config/env';
 import type { User } from '../db/schema';
-import { badRequest, forbidden, notFound } from '../utils/response';
+import { AppError, badRequest, forbidden, notFound } from '../utils/response';
+import { quotaLeft } from './quota';
 import { cleanName, uploadFile, ROLE, requireNode } from './drive';
 
 /**
@@ -41,6 +42,7 @@ async function load(id: string, user: User): Promise<Session> {
 export async function startChunked(input: { name: string; size: number; type: string; parentId: string | null }, user: User) {
   if (input.size > env.MAX_UPLOAD_MB * 1024 * 1024) throw badRequest(`Files larger than ${env.MAX_UPLOAD_MB} MB cannot be uploaded`);
   if (input.parentId) await requireNode(input.parentId, user, ROLE.editor);
+  if (input.size > (await quotaLeft(user))) throw new AppError(413, 'STORAGE_FULL', 'Your storage is full. Delete files (and empty the trash) or ask an admin for more space.');
   const s: Session = {
     id: crypto.randomUUID(),
     userId: user.id,

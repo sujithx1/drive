@@ -4,7 +4,8 @@ import { fileToken, zipToken } from '../auth/links';
 import { env } from '../config/env';
 import * as chunked from '../services/chunked';
 import * as drive from '../services/drive';
-import { badRequest, ok } from '../utils/response';
+import { AppError, badRequest, ok } from '../utils/response';
+import { audit } from '../services/audit';
 import { parseBody } from '../utils/validate';
 
 export const driveRoutes = new Hono();
@@ -111,7 +112,7 @@ driveRoutes.put('/drive/upload', async (c) => {
     throw badRequest('Bad file name');
   }
   const type = (c.req.header('content-type') || 'application/octet-stream').split(';')[0]!.trim();
-  const node = await drive.uploadFile({ name, parentId: c.req.query('parentId') || null, type, body }, c.get('user'));
+  const node = await drive.uploadFile({ name, parentId: c.req.query('parentId') || null, type, body, size: size || undefined }, c.get('user'));
   return ok(c, node, 201);
 });
 
@@ -150,15 +151,50 @@ driveRoutes.delete('/drive/nodes/:id/star', async (c) => {
   return ok(c, { starred: false });
 });
 
-/** A short-lived URL to open (preview) or download a file. */
+/**
+ * A short-lived URL to open (preview) a file, plus a download URL when downloading is allowed,
+ * the abilities (print …) and the watermark to draw when the person may not download.
+ */
 driveRoutes.get('/drive/nodes/:id/link', async (c) => {
   const id = c.req.param('id');
-  const { node } = await drive.requireNode(id, c.get('user'));
+  const user = c.get('user');
+  const { node, caps, role } = await drive.requireNode(id, user);
   if (node.type !== 'file') throw badRequest('Only files can be opened this way');
-  await drive.recordOpen(id, c.get('user'));
-  const base = new URL(c.req.url);
-  const url = `${base.origin}${base.pathname.replace(/\/drive\/nodes\/.+$/, '')}/files/${id}?t=${fileToken(id)}`;
-  return ok(c, { url, downloadUrl: `${url}&download=1` });
+  if (node.scanStatus === 'infected') throw new AppError(403, 'BLOCKED', 'The virus scanner blocked this file. It cannot be opened or downloaded; ask the owner to delete it.');
+  await drive.recordOpen(id, user);
+  const base = `${apiBaseOf(c.req.url)}/files/${id}`;
+  const watermark = !caps.download || user.personal
+    ? { name: user.name, contact: user.phone ?? user.email ?? '', code: `${id.slice(0, 4)}-${user.id.slice(0, 4)}`.toUpperCase() }
+    : null;
+  return ok(c, {
+    url: `${base}?t=${fileToken(id, caps.download ? 'd' : 'v')}`,
+    downloadUrl: caps.download ? `${base}?t=${fileToken(id, 'd')}&download=1` : null,
+    caps,
+    role: drive.roleName(role),
+    personal: user.personal,
+    watermark,
+  });
+});
+
+/** Gives an item to someone else (the old owner keeps edit access). */
+driveRoutes.put('/drive/nodes/:id/owner', async (c) => {
+  const { userId } = await parseBody(c, z.object({ userId: z.string().uuid() }));
+  await drive.transferOwnership(c.req.param('id'), userId, c.get('user'));
+  return ok(c, { transferred: true });
+});
+
+/** A print the policy blocked (Ctrl P, the browser menu). Kept for the audit log. */
+driveRoutes.post('/drive/nodes/:id/print-blocked', async (c) => {
+  await drive.requireNode(c.req.param('id'), c.get('user'));
+  await audit(c, 'print_blocked', c.req.param('id'));
+  return ok(c, { recorded: true });
+});
+
+/** A print that was allowed. */
+driveRoutes.post('/drive/nodes/:id/printed', async (c) => {
+  await drive.requireCap(c.req.param('id'), c.get('user'), 'print');
+  await audit(c, 'print', c.req.param('id'));
+  return ok(c, { recorded: true });
 });
 
 driveRoutes.get('/drive/nodes/:id/shares', async (c) => ok(c, await drive.listShares(c.req.param('id'), c.get('user'))));

@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, Minus, Plus, ShieldAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, KeyRound, Minus, Plus, Printer, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, download, type Item } from '../api/drive';
 import { bytes, fullDate, previewKind } from '../lib/format';
 import { FileIcon } from './FileIcon';
-import { Button, IconButton, Spinner } from './ui';
+import { Button, IconButton, Spinner, useToast } from './ui';
+import { RequestAccessDialog, Watermark } from './security';
+import type { Watermark as WM } from '../api/drive';
 
 // pdf.js is large: loaded only when someone opens a PDF.
 const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.PdfViewer })));
@@ -15,9 +17,38 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
   const blocked = item.scanStatus === 'infected';
   const link = useQuery({ queryKey: ['link', item.id], queryFn: () => api.link(item.id), staleTime: 5 * 60_000, retry: false, enabled: !blocked });
   const kind = previewKind(item.mimeType, item.name);
+  const toast = useToast();
+  const caps = link.data?.caps;
+  const canPrint = !!caps?.print && (kind === 'image' || kind === 'pdf' || kind === 'text');
+  const [printing, setPrinting] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  // Printing: allowed → only the file prints (with its watermark); not allowed → the page prints
+  // a notice instead, and Ctrl P is stopped and recorded.
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('previewing');
+    html.classList.toggle('no-print', !canPrint);
+    return () => html.classList.remove('previewing', 'no-print');
+  }, [canPrint]);
+  const blockedPrint = () => {
+    toast('Printing is not allowed by policy for this file', 'error');
+    void api.printBlocked(item.id).catch(() => {});
+  };
+  const print = () => {
+    if (!canPrint) return blockedPrint();
+    void api.printed(item.id).catch(() => {});
+    if (kind === 'pdf') setPrinting(true); // the PDF viewer draws every page, then prints
+    else window.print();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        print();
+        return;
+      }
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
@@ -25,7 +56,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, files.length, onClose, onIndex]);
+  });
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#111110]/95 text-white">
@@ -41,8 +72,29 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             {item.scanStatus === 'pending' && ' · Virus scan running'}
           </div>
         </div>
-        {!blocked && (
-          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch(() => {})}>
+        {link.data && (
+          <span className="hidden items-center gap-1.5 md:flex">
+            <Chip>{link.data.role === 'owner' ? 'Owner' : link.data.role === 'editor' ? 'Editor' : 'Viewer'}</Chip>
+            {!link.data.downloadUrl && (
+              <Chip title={link.data.personal ? 'You signed in on a personal device.' : 'Your organisation does not allow you to download this file.'}>
+                {link.data.personal ? 'Personal device · view only' : 'View only · downloads disabled by your organisation'}
+              </Chip>
+            )}
+          </span>
+        )}
+        {link.data?.role === 'viewer' && (
+          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => setAsking(true)} title="Request edit access">
+            <KeyRound size={16} />
+          </Button>
+        )}
+        {canPrint && (
+          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={print} title="Print (Ctrl P)">
+            <Printer size={16} />
+            <span className="hidden lg:inline">Print</span>
+          </Button>
+        )}
+        {!blocked && link.data?.downloadUrl && (
+          <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch((e: Error) => toast(e.message, 'error'))}>
             <Download size={16} />
             <span className="hidden sm:inline">Download</span>
           </Button>
@@ -66,7 +118,10 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
         ) : link.error ? (
           <p className="text-white/70">{(link.error as Error).message}</p>
         ) : (
-          <Body key={item.id} kind={kind} url={link.data!.url} item={item} />
+          <div className="print-area relative flex h-full w-full items-center justify-center">
+            <Body key={item.id} kind={kind} url={link.data!.url} item={item} canDownload={!!link.data!.downloadUrl} printing={printing} onPrinted={() => setPrinting(false)} />
+            {link.data!.watermark && <Watermark wm={link.data!.watermark as WM} />}
+          </div>
         )}
         {index < files.length - 1 && (
           <NavButton side="right" onClick={() => onIndex(index + 1)}>
@@ -74,9 +129,16 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
           </NavButton>
         )}
       </div>
+      {asking && <RequestAccessDialog item={item} onClose={() => setAsking(false)} />}
     </div>
   );
 }
+
+const Chip = ({ children, title }: { children: React.ReactNode; title?: string }) => (
+  <span title={title} className="rounded bg-white/10 px-2 py-0.5 text-[11.5px] whitespace-nowrap text-white/75">
+    {children}
+  </span>
+);
 
 function NavButton({ side, onClick, children }: { side: 'left' | 'right'; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -90,20 +152,20 @@ function NavButton({ side, onClick, children }: { side: 'left' | 'right'; onClic
   );
 }
 
-function Body({ kind, url, item }: { kind: ReturnType<typeof previewKind>; url: string; item: Item }) {
+function Body({ kind, url, item, canDownload, printing, onPrinted }: { kind: ReturnType<typeof previewKind>; url: string; item: Item; canDownload: boolean; printing: boolean; onPrinted: () => void }) {
   switch (kind) {
     case 'image':
       return <ImageViewer url={url} name={item.name} />;
     case 'pdf':
       return (
         <Suspense fallback={<Spinner />}>
-          <PdfViewer url={url} />
+          <PdfViewer url={url} printing={printing} onPrinted={onPrinted} />
         </Suspense>
       );
     case 'video':
-      return <video src={url} controls className="max-h-full max-w-full" />;
+      return canDownload ? <video src={url} controls className="max-h-full max-w-full" /> : <NoMedia />;
     case 'audio':
-      return <audio src={url} controls />;
+      return canDownload ? <audio src={url} controls /> : <NoMedia />;
     case 'text':
       return <TextBody url={url} />;
     default:
@@ -111,13 +173,18 @@ function Body({ kind, url, item }: { kind: ReturnType<typeof previewKind>; url: 
         <div className="flex flex-col items-center gap-3 text-center">
           <FileIcon item={item} size={44} />
           <p className="text-[14px] text-white/80">This file type cannot be shown in the browser.</p>
-          <Button variant="primary" onClick={() => download(item).catch(() => {})}>
-            <Download size={16} /> Download
-          </Button>
+          {canDownload && (
+            <Button variant="primary" onClick={() => download(item).catch(() => {})}>
+              <Download size={16} /> Download
+            </Button>
+          )}
         </div>
       );
   }
 }
+
+/** Video and audio play only for people who may download them (playing is downloading). */
+const NoMedia = () => <p className="max-w-sm text-center text-[14px] text-white/70">Video and audio play only if you are allowed to download the file.</p>;
 
 /** Zoom with + − 0 or the buttons; drag to move around a zoomed image. */
 function ImageViewer({ url, name }: { url: string; name: string }) {

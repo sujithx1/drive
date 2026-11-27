@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, type User } from '../api/drive';
 import { Avatar } from '../components/dialogs';
 import { Button, Dialog, Input, Spinner, cx, useToast } from '../components/ui';
-import { when } from '../lib/format';
+import { bytes, when } from '../lib/format';
 
 /** Admins: who uses Drive, who is admin, and whose access is off. */
 export function Admin() {
@@ -15,7 +15,8 @@ export function Admin() {
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('');
 
-  const update = async (id: string, patch: { role?: 'admin' | 'user'; active?: boolean }) => {
+  const settings = useQuery({ queryKey: ['admin-settings'], queryFn: api.settings });
+  const update = async (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null }) => {
     try {
       await api.updateUser(id, patch);
       await qc.invalidateQueries({ queryKey: ['admin-users'] });
@@ -41,6 +42,25 @@ export function Admin() {
       <p className="mb-4 max-w-2xl text-[13px] text-muted">
         Anyone with an active MDS staff account gets in on their first sign-in. Add a phone here to share with someone before they sign in. Turning access off stops them signing in; their files stay.
       </p>
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-[13px]">
+        <span className="font-medium">Default storage limit per person</span>
+        <QuotaInput
+          key={String(settings.data?.defaultQuotaMb)}
+          value={settings.data?.defaultQuotaMb ?? null}
+          placeholder="No limit"
+          onSave={async (mb) => {
+            try {
+              await api.saveSettings({ defaultQuotaMb: mb });
+              await qc.invalidateQueries({ queryKey: ['admin-settings'] });
+              await qc.invalidateQueries({ queryKey: ['usage'] });
+              toast('Saved');
+            } catch (e) {
+              toast((e as Error).message, 'error');
+            }
+          }}
+        />
+        <span className="text-[12px] text-muted">A limit set for one person below wins. Files in the trash count.</span>
+      </div>
       {users.isLoading ? (
         <Spinner />
       ) : (
@@ -51,6 +71,7 @@ export function Admin() {
                 <th className="px-4 py-2 font-medium">Name</th>
                 <th className="px-4 py-2 font-medium">Phone</th>
                 <th className="px-4 py-2 font-medium">Last sign-in</th>
+                <th className="px-4 py-2 font-medium">Storage</th>
                 <th className="px-4 py-2 font-medium">Role</th>
                 <th className="px-4 py-2 font-medium">Access</th>
               </tr>
@@ -67,6 +88,18 @@ export function Admin() {
                   </td>
                   <td className="px-4 py-2 tabular">{u.phone ?? '—'}</td>
                   <td className="px-4 py-2 tabular text-muted">{u.lastLoginAt ? when(u.lastLoginAt) : 'Never'}</td>
+                  <td className="px-4 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className="w-16 text-[12px] text-muted tabular">{bytes(u.usedBytes)}</span>
+                      <QuotaInput
+                        key={String(u.quotaMb)}
+                        value={u.quotaMb}
+                        placeholder={settings.data?.defaultQuotaMb ? `Default` : 'No limit'}
+                        small
+                        onSave={(mb) => update(u.id, { quotaMb: mb })}
+                      />
+                    </span>
+                  </td>
                   <td className="px-4 py-2">
                     <select
                       value={u.role}
@@ -148,5 +181,30 @@ function AddPerson({ onClose }: { onClose: () => void }) {
         {error && <p className="text-[13px] text-danger">{error}</p>}
       </div>
     </Dialog>
+  );
+}
+
+/** A storage limit in GB (stored as MB). Empty = no limit / the default. Saves on Enter or leaving the box. */
+function QuotaInput({ value, placeholder, small, onSave }: { value: number | null; placeholder: string; small?: boolean; onSave: (mb: number | null) => void }) {
+  const [text, setText] = useState(value ? String(+(value / 1024).toFixed(2)) : '');
+  const save = () => {
+    const gb = parseFloat(text);
+    const mb = text.trim() === '' || !(gb > 0) ? null : Math.round(gb * 1024);
+    if (mb !== value) onSave(mb);
+  };
+  return (
+    <span className="inline-flex items-center gap-1">
+      <input
+        value={text}
+        inputMode="decimal"
+        onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, ''))}
+        onBlur={save}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        placeholder={placeholder}
+        aria-label="Storage limit in GB"
+        className={cx('rounded-md border border-line bg-panel px-2 text-right placeholder:text-faint focus:border-accent focus:outline-none', small ? 'h-8 w-20 text-[12px]' : 'h-9 w-24 text-[13px]')}
+      />
+      <span className="text-[12px] text-muted">GB</span>
+    </span>
   );
 }

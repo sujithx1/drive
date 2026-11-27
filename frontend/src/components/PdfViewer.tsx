@@ -12,7 +12,7 @@ type Doc = pdfjs.PDFDocumentProxy;
  * PDF pages drawn in the browser: zoom, fit to width, page number, previous/next and Find.
  * Pages are drawn only when they scroll into view, so long PDFs open quickly.
  */
-export function PdfViewer({ url, onReady }: { url: string; onReady?: (draw: { pages: number }) => void }) {
+export function PdfViewer({ url, printing, onPrinted }: { url: string; printing?: boolean; onPrinted?: () => void }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [error, setError] = useState('');
   const [scale, setScale] = useState<number | 'fit'>('fit');
@@ -34,7 +34,6 @@ export function PdfViewer({ url, onReady }: { url: string; onReady?: (draw: { pa
         const first = await d.getPage(1);
         setBaseWidth(first.getViewport({ scale: 1 }).width);
         setDoc(d);
-        onReady?.({ pages: d.numPages });
       },
       (e: Error) => !cancelled && setError(e.message || 'This PDF could not be opened'),
     );
@@ -43,6 +42,24 @@ export function PdfViewer({ url, onReady }: { url: string; onReady?: (draw: { pa
       void task.destroy();
     };
   }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Printing draws every page first (they are drawn lazily otherwise), then opens the print dialog.
+  const drawn = useRef(new Set<number>());
+  const onDrawn = useCallback(
+    (n: number) => {
+      drawn.current.add(n);
+      if (printing && doc && drawn.current.size >= doc.numPages) {
+        setTimeout(() => {
+          window.print();
+          onPrinted?.();
+        }, 100);
+      }
+    },
+    [printing, doc, onPrinted],
+  );
+  useEffect(() => {
+    if (printing && doc && drawn.current.size >= doc.numPages) onDrawn(1);
+  }, [printing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [width, setWidth] = useState(800);
   useEffect(() => {
@@ -180,7 +197,7 @@ export function PdfViewer({ url, onReady }: { url: string; onReady?: (draw: { pa
         ) : (
           <div className="flex flex-col items-center gap-3 pb-6">
             {Array.from({ length: doc.numPages }, (_, i) => (
-              <PdfPage key={i} doc={doc} n={i + 1} scale={actual} term={term.trim().length >= 2 ? term.trim().toLowerCase() : ''} onVisible={setPage} root={box} />
+              <PdfPage key={i} doc={doc} n={i + 1} scale={actual} term={term.trim().length >= 2 ? term.trim().toLowerCase() : ''} onVisible={setPage} root={box} forceDraw={!!printing} onDrawn={onDrawn} />
             ))}
           </div>
         )}
@@ -189,12 +206,15 @@ export function PdfViewer({ url, onReady }: { url: string; onReady?: (draw: { pa
   );
 }
 
-function PdfPage({ doc, n, scale, term, onVisible, root }: { doc: Doc; n: number; scale: number; term: string; onVisible: (n: number) => void; root: React.RefObject<HTMLDivElement | null> }) {
+function PdfPage({ doc, n, scale, term, onVisible, root, forceDraw, onDrawn }: { doc: Doc; n: number; scale: number; term: string; onVisible: (n: number) => void; root: React.RefObject<HTMLDivElement | null>; forceDraw: boolean; onDrawn: (n: number) => void }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textBox = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [seen, setSeen] = useState(n <= 2);
+  useEffect(() => {
+    if (forceDraw) setSeen(true);
+  }, [forceDraw]);
 
   useEffect(() => {
     void doc.getPage(n).then((p) => {
@@ -245,12 +265,13 @@ function PdfPage({ doc, n, scale, term, onVisible, root }: { doc: Doc; n: number
       await layer.render().catch(() => {});
       tb.dataset.ready = '1';
       tb.dispatchEvent(new Event('ready'));
+      onDrawn(n);
     })();
     return () => {
       cancelled = true;
       task?.cancel();
     };
-  }, [doc, n, scale, seen, size]);
+  }, [doc, n, scale, seen, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mark spans that contain the search term.
   useEffect(() => {

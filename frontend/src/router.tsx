@@ -2,6 +2,9 @@ import { Outlet, createRootRoute, createRoute, createRouter, redirect } from '@t
 import { getSession } from './api/client';
 import { AppShell } from './components/AppShell';
 import { Admin } from './pages/Admin';
+import { AdminLinks } from './pages/AdminLinks';
+import { AdminRules } from './pages/AdminRules';
+import { PublicLink } from './pages/PublicLink';
 import { AuthCallback } from './pages/AuthCallback';
 import { DriveView } from './pages/DriveView';
 import { FilePage } from './pages/FilePage';
@@ -19,6 +22,16 @@ const signInRoute = createRoute({
 });
 
 const callbackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/callback', component: AuthCallback });
+
+/** External view links: no sign-in. */
+const publicLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/x/$token',
+  component: function External() {
+    const { token } = publicLinkRoute.useParams();
+    return <PublicLink token={token} />;
+  },
+});
 
 /** Everything inside needs a sign-in. */
 const appRoute = createRoute({
@@ -67,11 +80,14 @@ const searchRoute = createRoute({
 
 const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: Help });
 const adminRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin', component: Admin });
+const adminRulesRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/rules', component: AdminRules });
+const adminLinksRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/links', component: AdminLinks });
 
 const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
-  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute]),
+  publicLinkRoute,
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });
