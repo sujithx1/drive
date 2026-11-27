@@ -12,6 +12,7 @@ import { userRoutes } from './routes/users';
 import { adminRoutes } from './routes/admin';
 import { linkRoutes, publicRoutes } from './routes/links';
 import { sweepChunked } from './services/chunked';
+import { deliverDue } from './services/integrations';
 import { purgeOldTrash } from './services/drive';
 import { resumePendingScans, scannerOn } from './services/scan';
 import { storage } from './storage';
@@ -19,17 +20,18 @@ import { AppError, fail, ok } from './utils/response';
 import { audit } from './services/audit';
 import { noteFailure } from './utils/failures';
 import { meRoutes } from './routes/me';
+import { webdav } from './routes/webdav';
 
 export const app = new Hono();
 
 app.use('*', logger());
 app.use(
-  '*',
+  '/api/*',
   cors({
     // The session travels in a header, so any web app address may call the API.
     origin: (origin) => origin,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', SESSION_HEADER, 'X-File-Name'],
+    allowHeaders: ['Content-Type', 'Authorization', SESSION_HEADER, 'X-File-Name', 'X-Vault-Encrypted'],
     maxAge: 86400,
   }),
 );
@@ -57,6 +59,8 @@ signedIn.route('/', meRoutes);
 api.route('/', signedIn);
 
 app.route('/api/v1', api);
+// Mapped drive (WebDAV): its own sign-in (phone + app password), no CORS.
+app.route('/', webdav);
 app.get('/', (c) => ok(c, { name: 'Drive API', docs: '/api/v1/health' }));
 
 app.onError(async (err, c) => {
@@ -78,6 +82,7 @@ if (import.meta.main) {
   setTimeout(sweep, 30_000);
   setInterval(sweep, 60 * 60_000);
   setInterval(() => void sweepChunked().catch(() => {}), 60 * 60_000);
+  setInterval(() => void deliverDue(), 15_000);
   void resumePendingScans().catch((e) => console.error('scan resume failed', e));
   console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR}; virus scan: ${scannerOn() ? `${env.CLAMAV_HOST}:${env.CLAMAV_PORT}` : 'off'})`);
 }

@@ -1,12 +1,12 @@
 import { Zip, ZipPassThrough } from 'fflate';
-import { storage } from '../storage';
+import { poolStorage } from '../storage/pools';
 
 /**
  * Streams a zip of files straight from storage. Files are stored, not compressed (most office
  * files, PDFs and photos are compressed already), so it is quick and needs little memory:
  * the next file is read only when the browser has taken what was sent.
  */
-export function zipStream(entries: { path: string; key: string }[]): ReadableStream<Uint8Array> {
+export function zipStream(entries: { path: string; key: string; poolId: string | null }[]): ReadableStream<Uint8Array> {
   const queue: Uint8Array[] = [];
   let finished = false;
   let failed: unknown = null;
@@ -36,7 +36,7 @@ export function zipStream(entries: { path: string; key: string }[]): ReadableStr
         }
         entry = new ZipPassThrough(next.path);
         zip.add(entry);
-        const body = storage.get(next.key);
+        const body = (await poolStorage(next.poolId)).get(next.key);
         reader = (body instanceof Blob ? body.stream() : body).getReader() as NonNullable<typeof reader>;
       }
       const { done, value } = await reader!.read();

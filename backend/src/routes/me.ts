@@ -1,10 +1,11 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db';
-import { sessions, users } from '../db/schema';
+import { appPasswords, sessions, users } from '../db/schema';
 import { audit } from '../services/audit';
-import { notFound, ok } from '../utils/response';
+import { AppError, notFound, ok } from '../utils/response';
 import { parseBody } from '../utils/validate';
 
 /** Profile & security: your name, and where you are signed in. */
@@ -68,4 +69,40 @@ meRoutes.patch('/me', async (c) => {
   const b = await parseBody(c, z.object({ name: z.string().trim().min(1).max(60) }));
   const [u] = await db.update(users).set({ name: b.name }).where(eq(users.id, c.get('user').id)).returning();
   return ok(c, { name: u!.name });
+});
+
+// ---------- mapped drive app passwords ----------
+
+const hashPw = (t: string) => createHash('sha256').update(t).digest('hex');
+
+meRoutes.get('/me/app-passwords', async (c) => {
+  const me = c.get('user');
+  const rows = await db
+    .select()
+    .from(appPasswords)
+    .where(and(eq(appPasswords.userId, me.id), isNull(appPasswords.revokedAt)))
+    .orderBy(desc(appPasswords.createdAt));
+  return ok(c, { enabled: me.webdavEnabled, login: me.phone ?? me.email, passwords: rows.map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt })) });
+});
+
+/** A new app password for one device. Shown once. */
+meRoutes.post('/me/app-passwords', async (c) => {
+  const me = c.get('user');
+  if (!me.webdavEnabled) throw new AppError(403, 'FORBIDDEN', 'The mapped drive is not turned on for you. Ask an admin.');
+  const { name } = await parseBody(c, z.object({ name: z.string().trim().min(1).max(60) }));
+  // Easy to type: four groups of four letters and digits.
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = randomBytes(16);
+  const password = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('').replace(/(.{4})(?!$)/g, '$1-');
+  const [row] = await db.insert(appPasswords).values({ userId: me.id, name, hash: hashPw(password) }).returning();
+  await audit(c, 'settings_change', null, { appPasswordCreated: name });
+  return ok(c, { id: row!.id, name, password }, 201);
+});
+
+meRoutes.delete('/me/app-passwords/:id', async (c) => {
+  await db
+    .update(appPasswords)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(appPasswords.id, c.req.param('id')), eq(appPasswords.userId, c.get('user').id)));
+  return ok(c, { revoked: true });
 });

@@ -144,3 +144,51 @@ export function PersonPanel({ userId, onClose }: { userId: string; onClose: () =
     </aside>
   );
 }
+
+/** Admins: which storage pool new uploads in this folder go to. */
+export function PoolDialog({ item, onClose }: { item: Pick<Item, 'id' | 'name'>; onClose: () => void }) {
+  const toast = useToast();
+  const pools = useQuery({ queryKey: ['pools'], queryFn: api.pools });
+  const [pick, setPick] = useState<string>('');
+  return (
+    <Dialog
+      title={`Storage pool: ${item.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            onClick={async () => {
+              try {
+                await api.pinFolderPool(item.id, pick || null);
+                toast(pick ? 'New uploads in this folder go to that pool' : 'This folder follows the default again');
+                onClose();
+              } catch (e) {
+                toast(errText(e), 'error');
+              }
+            }}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-[13px] text-muted">New uploads in this folder (and its subfolders) go to the pool you choose. Files already here stay where they are; move whole pools on the Storage page.</p>
+      {pools.isLoading ? (
+        <Spinner />
+      ) : (
+        <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px]">
+          <option value="">Follow the default ({pools.data?.pools.find((p) => p.isDefault)?.name})</option>
+          {pools.data?.pools.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Dialog>
+  );
+}

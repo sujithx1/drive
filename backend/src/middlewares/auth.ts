@@ -5,6 +5,7 @@ import { localUserFor, mdsUserFor } from '../auth/sessions';
 import { db } from '../db';
 import { sessions, type User } from '../db/schema';
 import { AppError } from '../utils/response';
+import { userForApiKey } from '../services/integrations';
 
 /** The MDS session id travels in this header (or as a Bearer token). */
 export const SESSION_HEADER = 'app-session-id';
@@ -51,6 +52,13 @@ export async function sessionRow(c: Context, token: string, user: User, personal
 export const authMiddleware: MiddlewareHandler = async (c, next) => {
   const token = credentialOf(c);
   if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in');
+  if (token.startsWith('drv_')) {
+    // An API key (Authorization: Bearer drv_…): acts as the person who made it.
+    const owner = await userForApiKey(token);
+    if (!owner) throw new AppError(401, 'BAD_API_KEY', 'This API key is not valid or was revoked');
+    c.set('user', { ...owner, personal: false, sessionId: '' });
+    return next();
+  }
   const user = await localUserFor(await mdsUserFor(token));
   const s = await sessionRow(c, token, user);
   c.set('user', { ...user, personal: s.personal, sessionId: s.id });

@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, KeyRound, Minus, Plus, Printer, ShieldAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, KeyRound, Lock, Minus, Plus, Printer, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, download, type Item } from '../api/drive';
 import { bytes, fullDate, previewKind } from '../lib/format';
 import { FileIcon } from './FileIcon';
 import { Button, IconButton, Spinner, useToast } from './ui';
 import { RequestAccessDialog, Watermark } from './security';
+import { UnlockDialog } from './vault';
+import { decryptBytes, keyFor, useVaultState } from '../lib/vault';
 import type { Watermark as WM } from '../api/drive';
 
 // pdf.js is large: loaded only when someone opens a PDF.
@@ -72,7 +74,8 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             {item.scanStatus === 'pending' && ' · Virus scan running'}
           </div>
         </div>
-        {link.data && (
+        {item.vaultId && <Chip>Vault file · decrypted on your device</Chip>}
+        {link.data && !item.vaultId && (
           <span className="hidden items-center gap-1.5 md:flex">
             <Chip>{link.data.role === 'owner' ? 'Owner' : link.data.role === 'editor' ? 'Editor' : 'Viewer'}</Chip>
             {!link.data.downloadUrl && (
@@ -93,7 +96,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             <span className="hidden lg:inline">Print</span>
           </Button>
         )}
-        {!blocked && link.data?.downloadUrl && (
+        {!blocked && (link.data?.downloadUrl || item.vaultId) && (
           <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => download(item).catch((e: Error) => toast(e.message, 'error'))}>
             <Download size={16} />
             <span className="hidden sm:inline">Download</span>
@@ -117,6 +120,8 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
           <Spinner />
         ) : link.error ? (
           <p className="text-white/70">{(link.error as Error).message}</p>
+        ) : item.vaultId ? (
+          <VaultBody item={item} url={link.data!.url} kind={kind} />
         ) : (
           <div className="print-area relative flex h-full w-full items-center justify-center">
             <Body key={item.id} kind={kind} url={link.data!.url} item={item} canDownload={!!link.data!.downloadUrl} printing={printing} onPrinted={() => setPrinting(false)} />
@@ -181,6 +186,39 @@ function Body({ kind, url, item, canDownload, printing, onPrinted }: { kind: Ret
         </div>
       );
   }
+}
+
+/** Vault files: fetched scrambled, decrypted in this tab, then shown like any other file. */
+function VaultBody({ item, url, kind }: { item: Item; url: string; kind: ReturnType<typeof previewKind> }) {
+  const unlocked = useVaultState(item.vaultId);
+  const [asking, setAsking] = useState(false);
+  const plain = useQuery({
+    queryKey: ['vault-plain', item.id, item.updatedAt, unlocked],
+    enabled: unlocked,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    queryFn: async () => {
+      const key = keyFor(item.vaultId!);
+      if (!key) throw new Error('The vault is locked');
+      const data = await decryptBytes(await (await fetch(url)).arrayBuffer(), key);
+      return URL.createObjectURL(new Blob([data], { type: item.mimeType ?? 'application/octet-stream' }));
+    },
+  });
+  if (!unlocked) {
+    return (
+      <div className="flex flex-col items-center gap-3 text-center">
+        <Lock size={36} className="text-white/60" />
+        <p className="text-[14px] text-white/80">This vault is locked.</p>
+        <Button variant="primary" onClick={() => setAsking(true)}>
+          Unlock
+        </Button>
+        {asking && <UnlockDialog vaultId={item.vaultId!} name="the vault" onClose={() => setAsking(false)} />}
+      </div>
+    );
+  }
+  if (plain.isLoading) return <Spinner />;
+  if (plain.error) return <p className="text-white/70">{(plain.error as Error).message}</p>;
+  return <Body kind={kind} url={plain.data!} item={item} canDownload printing={false} onPrinted={() => {}} />;
 }
 
 /** Video and audio play only for people who may download them (playing is downloading). */

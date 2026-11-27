@@ -13,6 +13,8 @@ export const users = pgTable('users', {
   active: boolean('active').notNull().default(true),
   /** Storage limit in MB; null = the organisation default (settings.default_quota_mb). */
   quotaMb: integer('quota_mb'),
+  /** Mapped drive (WebDAV) allowed for this person (admins turn it on). */
+  webdavEnabled: boolean('webdav_enabled').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
 });
@@ -36,6 +38,10 @@ export const nodes = pgTable(
     /** Virus scan: null = not scanned (scanner off), 'pending', 'clean', 'infected', 'skipped' (too big), 'error'. */
     scanStatus: text('scan_status'),
     scanResult: text('scan_result'),
+    /** Storage pool holding the bytes (files), or where new uploads go (folders). null = main. */
+    poolId: text('pool_id'),
+    /** The vault folder this item belongs to (the vault folder itself, or a file inside it). */
+    vaultId: uuid('vault_id'),
     trashedAt: timestamp('trashed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -164,6 +170,79 @@ export const auditLog = pgTable(
   },
   (t) => [index('audit_at_idx').on(t.at), index('audit_actor_idx').on(t.actorId, t.at), index('audit_target_idx').on(t.targetId, t.at), index('audit_action_idx').on(t.action, t.at)],
 );
+
+/** Vault folders: the vault key, wrapped with a key made from the passphrase in the browser. */
+export const vaults = pgTable('vaults', {
+  id: uuid('id').primaryKey().references(() => nodes.id, { onDelete: 'cascade' }),
+  salt: text('salt').notNull(),
+  iterations: integer('iterations').notNull(),
+  wrappedKey: text('wrapped_key').notNull(),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** App passwords for the mapped drive (WebDAV): one per device, shown once. */
+export const appPasswords = pgTable('app_passwords', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  hash: text('hash').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+/** API keys for other systems: a key acts as the person who made it. */
+export const apiKeys = pgTable('api_keys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  hash: text('hash').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
+/** Webhooks: Drive calls these addresses when things happen (signed with the secret). */
+export const webhooks = pgTable('webhooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  url: text('url').notNull(),
+  secret: text('secret').notNull(),
+  events: text('events').array().notNull(),
+  active: boolean('active').notNull().default(true),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    webhookId: uuid('webhook_id').notNull().references(() => webhooks.id, { onDelete: 'cascade' }),
+    event: text('event').notNull(),
+    payload: jsonb('payload').notNull(),
+    /** pending | delivered | failed (gave up) */
+    status: text('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    responseCode: integer('response_code'),
+    error: text('error'),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  },
+  (t) => [index('webhook_deliveries_due_idx').on(t.status, t.nextAttemptAt), index('webhook_deliveries_hook_idx').on(t.webhookId, t.createdAt)],
+);
+
+/** Extra places to keep file bytes (besides the main storage from .env). */
+export const storagePools = pgTable('storage_pools', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  /** 'local' (config: { dir }) or 's3' (config: { endpoint, bucket, region, accessKey, secretKey }). */
+  kind: text('kind').notNull(),
+  config: jsonb('config').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type User = typeof users.$inferSelect;
 export type Node = typeof nodes.$inferSelect;

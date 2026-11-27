@@ -63,6 +63,8 @@ export interface Item {
   parentName?: string;
   /** Virus scan state (null when the scanner is off). */
   scanStatus?: 'pending' | 'clean' | 'infected' | 'skipped' | 'error' | null;
+  /** The vault this item belongs to (a vault folder has its own id here). */
+  vaultId?: string | null;
   /** Your role and what you may do with it (lists and details). */
   role?: Role;
   caps?: Caps;
@@ -84,7 +86,7 @@ export type Role = 'owner' | 'editor' | 'viewer' | 'none';
 export type View = 'my' | 'shared' | 'recent' | 'starred' | 'trash';
 
 export interface Listing {
-  folder: { id: string; name: string; role: Role; caps: Caps; ownerId: string } | null;
+  folder: { id: string; name: string; role: Role; caps: Caps; ownerId: string; vaultId: string | null } | null;
   root: View;
   path: { id: string; name: string }[];
   items: Item[];
@@ -200,6 +202,37 @@ export const api = {
   adminDelete: (ids: string[]) => http.post<{ deleted: number }>('/admin/trash/delete', { ids }),
   adminPurge: (b: { ownerId?: string; olderThanDays?: number }) => http.post<{ deleted: number }>('/admin/trash/purge', b),
   health: () => http.get<Health>('/admin/health'),
+
+  makeVault: (id: string, b: { salt: string; iterations: number; wrappedKey: string }) => http.post(`/drive/nodes/${id}/vault`, b),
+  vaultInfo: (id: string) => http.get<{ id: string; salt: string; iterations: number; wrappedKey: string }>(`/drive/nodes/${id}/vault`),
+
+  appPasswords: () => http.get<{ enabled: boolean; login: string | null; passwords: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] }>('/me/app-passwords'),
+  createAppPassword: (name: string) => http.post<{ id: string; name: string; password: string }>('/me/app-passwords', { name }),
+  revokeAppPassword: (id: string) => http.del(`/me/app-passwords/${id}`),
+
+  apiKeys: () => http.get<{ id: string; name: string; prefix: string; owner: string | null; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }[]>('/admin/api-keys'),
+  createApiKey: (name: string) => http.post<{ token: string }>('/admin/api-keys', { name }),
+  revokeApiKey: (id: string) => http.del(`/admin/api-keys/${id}`),
+  webhooks: () => http.get<{ webhooks: { id: string; url: string; events: string[]; active: boolean; createdAt: string; failed: number; pending: number }[]; events: string[] }>('/admin/webhooks'),
+  createWebhook: (url: string, events: string[]) => http.post<{ secret: string }>('/admin/webhooks', { url, events }),
+  setWebhookActive: (id: string, active: boolean) => http.patch(`/admin/webhooks/${id}`, { active }),
+  deleteWebhook: (id: string) => http.del(`/admin/webhooks/${id}`),
+  testWebhook: (id: string) => http.post(`/admin/webhooks/${id}/test`),
+  webhookDeliveries: (id: string) =>
+    http.get<{ id: string; event: string; status: string; attempts: number; responseCode: number | null; error: string | null; createdAt: string; deliveredAt: string | null; nextAttemptAt: string }[]>(
+      `/admin/webhooks/${id}/deliveries`,
+    ),
+
+  pools: () =>
+    http.get<{
+      pools: { id: string; name: string; kind: string; where: string; builtIn: boolean; isDefault: boolean; files: number; bytes: number; ok: boolean }[];
+      move: { running: boolean; from: string; to: string; total: number; done: number; failed: number; bytes: number; lastError: string; finishedAt: string };
+    }>('/admin/pools'),
+  addPool: (b: { name: string; kind: 'local' | 's3'; dir?: string; endpoint?: string; bucket?: string; region?: string; accessKey?: string; secretKey?: string }) => http.post<{ id: string }>('/admin/pools', b),
+  setDefaultPool: (id: string) => http.put('/admin/pools/default', { id }),
+  removePool: (id: string) => http.del(`/admin/pools/${id}`),
+  movePool: (from: string, to: string) => http.post('/admin/pools/move', { from, to }),
+  pinFolderPool: (folderId: string, poolId: string | null) => http.put(`/admin/folders/${folderId}/pool`, { poolId }),
   printed: (id: string) => http.post(`/drive/nodes/${id}/printed`),
   printBlocked: (id: string) => http.post(`/drive/nodes/${id}/print-blocked`),
   transfer: (id: string, userId: string) => http.put(`/drive/nodes/${id}/owner`, { userId }),
@@ -222,9 +255,9 @@ export const api = {
   unshare: (id: string, userId: string) => http.del(`/drive/nodes/${id}/shares/${userId}`),
   findPeople: (q: string) => http.get<User[]>(`/users/search?q=${encodeURIComponent(q)}`),
 
-  adminUsers: () => http.get<(User & { active: boolean; lastLoginAt: string | null; quotaMb: number | null; usedBytes: number })[]>('/admin/users'),
+  adminUsers: () => http.get<(User & { active: boolean; lastLoginAt: string | null; quotaMb: number | null; webdavEnabled: boolean; usedBytes: number })[]>('/admin/users'),
   addUser: (phone: string, name: string, role: 'admin' | 'user') => http.post<User>('/admin/users', { phone, name, role }),
-  updateUser: (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null }) => http.patch<User>(`/admin/users/${id}`, patch),
+  updateUser: (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null; webdavEnabled?: boolean }) => http.patch<User>(`/admin/users/${id}`, patch),
 };
 
 const saveUrl = (href: string, name?: string) => {
@@ -244,6 +277,10 @@ const saveUrl = (href: string, name?: string) => {
 export async function download(items: Item | Item[]) {
   const list = (Array.isArray(items) ? items : [items]).filter((i) => i.type !== 'link');
   if (list.length === 0) throw new ApiError(400, 'NOTHING', 'Web links cannot be downloaded');
+  if (list.some((i) => i.vaultId && i.type === 'file')) {
+    if (list.length > 1) throw new ApiError(400, 'VAULT', 'Vault files are encrypted: download them one at a time');
+    return downloadVaultFile(list[0]!);
+  }
   if (list.length === 1 && list[0]!.type === 'file') {
     const { downloadUrl } = await api.link(list[0]!.id, 'download');
     if (!downloadUrl) throw new ApiError(403, 'FORBIDDEN', 'Not allowed by policy: downloading this file is turned off for you');
@@ -260,4 +297,16 @@ export async function downloadWithSession(path: string, fallbackName: string) {
   const url = URL.createObjectURL(await res.blob());
   saveUrl(url, name);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Fetches a vault file, decrypts it in this tab and saves it under its own name. */
+export async function downloadVaultFile(item: Item) {
+  const { keyFor, decryptBytes } = await import('../lib/vault');
+  const key = keyFor(item.vaultId!);
+  if (!key) throw new ApiError(400, 'VAULT_LOCKED', 'Unlock the vault first');
+  const { url } = await api.link(item.id, 'download');
+  const data = await decryptBytes(await (await fetch(url)).arrayBuffer(), key);
+  const href = URL.createObjectURL(new Blob([data], { type: item.mimeType ?? 'application/octet-stream' }));
+  saveUrl(href, item.name);
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }

@@ -21,6 +21,7 @@ interface Session {
   size: number;
   type: string;
   parentId: string | null;
+  vault?: boolean;
   chunks: number;
   createdAt: number;
 }
@@ -39,7 +40,7 @@ async function load(id: string, user: User): Promise<Session> {
   return s;
 }
 
-export async function startChunked(input: { name: string; size: number; type: string; parentId: string | null }, user: User) {
+export async function startChunked(input: { name: string; size: number; type: string; parentId: string | null; vault?: boolean }, user: User) {
   if (input.size > env.MAX_UPLOAD_MB * 1024 * 1024) throw badRequest(`Files larger than ${env.MAX_UPLOAD_MB} MB cannot be uploaded`);
   if (input.parentId) await requireNode(input.parentId, user, ROLE.editor);
   if (input.size > (await quotaLeft(user))) throw new AppError(413, 'STORAGE_FULL', 'Your storage is full. Delete files (and empty the trash) or ask an admin for more space.');
@@ -50,6 +51,7 @@ export async function startChunked(input: { name: string; size: number; type: st
     size: input.size,
     type: input.type || 'application/octet-stream',
     parentId: input.parentId,
+    vault: input.vault === true,
     chunks: Math.max(1, Math.ceil(input.size / CHUNK_SIZE)),
     createdAt: Date.now(),
   };
@@ -118,7 +120,7 @@ export async function completeChunked(id: string, user: User) {
   if (received.length !== s.chunks) throw badRequest(`${s.chunks - received.length} piece(s) are still missing`);
   const paths = Array.from({ length: s.chunks }, (_, n) => join(dirOf(id), `${n}.part`));
   try {
-    return await uploadFile({ name: s.name, parentId: s.parentId, type: s.type, body: joined(paths), size: s.size }, user);
+    return await uploadFile({ name: s.name, parentId: s.parentId, type: s.type, body: joined(paths), size: s.size, vaultEncrypted: s.vault }, user);
   } finally {
     await rm(dirOf(id), { recursive: true, force: true });
   }

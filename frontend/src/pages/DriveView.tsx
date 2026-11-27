@@ -8,6 +8,7 @@ import { FileList, type Layout } from '../components/FileList';
 import { Button, IconButton, Menu, Spinner, cx, useToast } from '../components/ui';
 import { useActions } from '../lib/actions';
 import { addFolderUploads, addUploads, filesFromDrop } from '../lib/uploads';
+import { VaultBanner } from '../components/vault';
 
 type Where = { view: View } | { folderId: string } | { search: string };
 
@@ -79,13 +80,13 @@ export function DriveView(where: Where) {
   const root = list.data?.root === 'shared' ? 'shared' : 'my';
 
   useEffect(() => {
-    if ('folderId' in where && folder) setTarget({ folderId: folder.id, canAdd, label: folder.name, root });
+    if ('folderId' in where && folder) setTarget({ folderId: folder.id, canAdd, label: folder.name, root, vaultId: folder.vaultId });
     else setTarget({ folderId: null, canAdd: true, label: 'My drive', root: 'my' });
-  }, [folder?.id, folder?.name, canAdd, root, setTarget]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [folder?.id, folder?.name, folder?.vaultId, canAdd, root, setTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The current folder as an item, for its own menu.
   const folderItem: Item | null = folder && list.data
-    ? ({ id: folder.id, type: 'folder', name: folder.name, ownerId: folder.ownerId, parentId: null, role: folder.role, caps: folder.caps } as Item)
+    ? ({ id: folder.id, type: 'folder', name: folder.name, ownerId: folder.ownerId, parentId: null, role: folder.role, caps: folder.caps, vaultId: folder.vaultId } as Item)
     : null;
 
   const f = filter.trim().toLowerCase();
@@ -98,6 +99,10 @@ export function DriveView(where: Where) {
     const target = folder?.id ?? null;
     filesFromDrop(e.dataTransfer)
       .then((entries) => {
+        if (folder?.vaultId) {
+          if (entries.some((x) => x.path.includes('/'))) throw new Error('A vault holds files only: drop files, not folders');
+          return addUploads(entries.map((x) => x.file), target, folder.vaultId);
+        }
         if (entries.some((x) => x.path.includes('/'))) return addFolderUploads(entries, target);
         if (entries.length) addUploads(entries.map((x) => x.file), target);
       })
@@ -133,10 +138,12 @@ export function DriveView(where: Where) {
             </div>
             {canAdd && (
               <>
-                <Button onClick={() => actions.ask({ kind: 'folder', parentId: folder?.id ?? null, label: folder?.name ?? 'My drive' })}>
-                  <FolderPlus size={15} />
-                  <span className="hidden lg:inline">New folder</span>
-                </Button>
+                {!folder?.vaultId && (
+                  <Button onClick={() => actions.ask({ kind: 'folder', parentId: folder?.id ?? null, label: folder?.name ?? 'My drive' })}>
+                    <FolderPlus size={15} />
+                    <span className="hidden lg:inline">New folder</span>
+                  </Button>
+                )}
                 <Button onClick={openUpload}>
                   <Upload size={15} />
                   <span className="hidden lg:inline">Upload</span>
@@ -161,6 +168,7 @@ export function DriveView(where: Where) {
             )}
           </p>
         )}
+        {folder?.vaultId && <VaultBanner vaultId={folder.vaultId} name={folder.name} />}
         {isTrash && items.length > 0 && <p className="mb-3 text-[13px] text-muted">Items in the trash are deleted for good after 30 days.</p>}
 
         {list.isLoading ? (

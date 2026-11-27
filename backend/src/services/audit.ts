@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db, pg } from '../db';
 import { auditLog } from '../db/schema';
+import { emitFromAudit } from './integrations';
 
 /**
  * The activity record. Every view, download, print (and blocked print), share, change,
@@ -30,6 +31,7 @@ export async function audit(c: Context | null, action: string, targetId?: string
       details: details ?? null,
       ip,
     });
+    void emitFromAudit(action, { action, targetId: targetId ?? null, targetName, actor: user ? { id: user.id, name: user.name } : null, ...(details ?? {}) }).catch(() => {});
   } catch (err) {
     console.error('audit write failed', action, err);
   }

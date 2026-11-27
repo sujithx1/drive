@@ -6,7 +6,6 @@ import { eq } from 'drizzle-orm';
 import { zipStream } from '../services/zip';
 import { fileFor, zipEntries } from '../services/drive';
 import { AppError } from '../utils/response';
-import { storage } from '../storage';
 
 /**
  * GET /files/:id?t=<token>[&download=1] — the bytes of a file. No sign-in header: the token
@@ -34,10 +33,11 @@ fileRoutes.get('/files/:id', async (c) => {
   const id = c.req.param('id');
   const mode = checkFileToken(id, c.req.query('t'));
   if (!mode) throw new AppError(403, 'LINK_EXPIRED', 'This link has expired. Open the file again.');
-  const { node, key } = await fileFor(id);
+  const { node, key, store } = await fileFor(id);
   const download = c.req.query('download') === '1';
   if (download && mode !== 'd') throw new AppError(403, 'FORBIDDEN', 'Not allowed by policy: downloading this file is turned off for you');
-  let type = node.mimeType || 'application/octet-stream';
+  // Vault files are scrambled bytes: never shown by the browser as what they claim to be.
+  let type = node.vaultId ? 'application/octet-stream' : node.mimeType || 'application/octet-stream';
   if (!download && UNSAFE_INLINE.test(type)) type = 'text/plain; charset=utf-8';
   // Range requests let a video jump to any point without loading what comes before.
   const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header('range') ?? '');
@@ -50,7 +50,7 @@ fileRoutes.get('/files/:id', async (c) => {
     }
     part = { start, end };
   }
-  const body = storage.get(key, part);
+  const body = store.get(key, part);
   const ascii = node.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   const headers: Record<string, string> = {
     'Content-Type': type,

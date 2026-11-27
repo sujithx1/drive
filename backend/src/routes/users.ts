@@ -1,9 +1,9 @@
-import { desc, eq, ilike, or, and } from 'drizzle-orm';
+import { desc, eq, ilike, isNull, or, and } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { normalizePhone } from '../auth/mds';
 import { db, pg } from '../db';
-import { users } from '../db/schema';
+import { appPasswords, users } from '../db/schema';
 import { requireAdmin } from '../middlewares/auth';
 import { badRequest, notFound, ok } from '../utils/response';
 import { parseBody } from '../utils/validate';
@@ -31,7 +31,7 @@ userRoutes.get('/admin/users', requireAdmin, async (c) => {
   const rows = await db.select().from(users).orderBy(desc(users.lastLoginAt), users.name);
   const used = await pg<{ ownerId: string; used: number }[]>`select owner_id as "ownerId", coalesce(sum(size), 0)::float8 as used from nodes group by owner_id`;
   const usedBy = new Map(used.map((u) => [u.ownerId, u.used]));
-  return ok(c, rows.map((u) => ({ ...publicUser(u), active: u.active, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt, quotaMb: u.quotaMb, usedBytes: usedBy.get(u.id) ?? 0 })));
+  return ok(c, rows.map((u) => ({ ...publicUser(u), active: u.active, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt, quotaMb: u.quotaMb, webdavEnabled: u.webdavEnabled, usedBytes: usedBy.get(u.id) ?? 0 })));
 });
 
 /** Add someone by phone before their first sign-in, so files can be shared with them now. */
@@ -53,6 +53,8 @@ const patchBody = z.object({
   name: z.string().max(80).optional(),
   /** Storage limit in MB; null = the organisation default. */
   quotaMb: z.number().int().min(0).nullable().optional(),
+  /** Mapped drive (WebDAV). Turning it off revokes every app password. */
+  webdavEnabled: z.boolean().optional(),
 });
 userRoutes.patch('/admin/users/:id', requireAdmin, async (c) => {
   const b = await parseBody(c, patchBody);
@@ -60,6 +62,7 @@ userRoutes.patch('/admin/users/:id', requireAdmin, async (c) => {
   if (id === c.get('user').id && (b.role === 'user' || b.active === false)) throw badRequest('You cannot remove your own admin access');
   const [u] = await db.update(users).set(b).where(eq(users.id, id)).returning();
   if (!u) throw notFound('User');
+  if (b.webdavEnabled === false) await db.update(appPasswords).set({ revokedAt: new Date() }).where(and(eq(appPasswords.userId, id), isNull(appPasswords.revokedAt)));
   await audit(c, 'user_change', u.id, b);
   return ok(c, publicUser(u));
 });

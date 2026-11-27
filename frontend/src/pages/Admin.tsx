@@ -18,7 +18,7 @@ export function Admin() {
   const [filter, setFilter] = useState('');
 
   const settings = useQuery({ queryKey: ['admin-settings'], queryFn: api.settings });
-  const update = async (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null }) => {
+  const update = async (id: string, patch: { role?: 'admin' | 'user'; active?: boolean; quotaMb?: number | null; webdavEnabled?: boolean }) => {
     try {
       await api.updateUser(id, patch);
       await qc.invalidateQueries({ queryKey: ['admin-users'] });
@@ -75,6 +75,9 @@ export function Admin() {
                 <th className="px-4 py-2 font-medium">Last sign-in</th>
                 <th className="px-4 py-2 font-medium">Storage</th>
                 <th className="px-4 py-2 font-medium">Role</th>
+                <th className="px-4 py-2 font-medium" title="Mapped drive (WebDAV): files without a watermark">
+                  Mapped drive
+                </th>
                 <th className="px-4 py-2 font-medium">Access</th>
               </tr>
             </thead>
@@ -112,6 +115,12 @@ export function Admin() {
                       <option value="user">User</option>
                       <option value="admin">Admin</option>
                     </select>
+                  </td>
+                  <td className="px-4 py-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={u.webdavEnabled} onChange={(e) => update(u.id, { webdavEnabled: e.target.checked })} className="accent-[var(--accent)]" />
+                      {u.webdavEnabled ? 'On' : 'Off'}
+                    </label>
                   </td>
                   <td className="px-4 py-2">
                     <label className="inline-flex cursor-pointer items-center gap-2">

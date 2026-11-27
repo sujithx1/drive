@@ -73,7 +73,7 @@ driveRoutes.post('/drive/nodes/:id/open', async (c) => {
 
 // ---------- big files, in pieces ----------
 
-const startBody = z.object({ name: z.string().min(1).max(255), size: z.number().int().min(0), type: z.string().max(200).default(''), parentId: z.string().uuid().nullish() });
+const startBody = z.object({ name: z.string().min(1).max(255), size: z.number().int().min(0), type: z.string().max(200).default(''), parentId: z.string().uuid().nullish(), vault: z.boolean().optional() });
 driveRoutes.post('/drive/uploads', async (c) => {
   const b = await parseBody(c, startBody);
   return ok(c, await chunked.startChunked({ ...b, parentId: b.parentId ?? null }, c.get('user')), 201);
@@ -122,7 +122,8 @@ driveRoutes.put('/drive/upload', async (c) => {
     throw badRequest('Bad file name');
   }
   const type = (c.req.header('content-type') || 'application/octet-stream').split(';')[0]!.trim();
-  const node = await drive.uploadFile({ name, parentId: c.req.query('parentId') || null, type, body, size: size || undefined }, c.get('user'));
+  const vaultEncrypted = c.req.header('x-vault-encrypted') === '1';
+  const node = await drive.uploadFile({ name, parentId: c.req.query('parentId') || null, type, body, size: size || undefined, vaultEncrypted }, c.get('user'));
   await audit(c, 'upload', node.id, { size: node.size });
   return ok(c, node, 201);
 });
@@ -189,7 +190,7 @@ driveRoutes.get('/drive/nodes/:id/link', async (c) => {
   const purpose = c.req.query('purpose') === 'download' && caps.download ? 'download' : 'view';
   await audit(c, purpose, id);
   const base = `${apiBaseOf(c.req.url)}/files/${id}`;
-  const watermark = !caps.download || user.personal
+  const watermark = !node.vaultId && (!caps.download || user.personal)
     ? { name: user.name, contact: user.phone ?? user.email ?? '', code: `${id.slice(0, 4)}-${user.id.slice(0, 4)}`.toUpperCase() }
     : null;
   return ok(c, {
@@ -201,6 +202,25 @@ driveRoutes.get('/drive/nodes/:id/link', async (c) => {
     watermark,
   });
 });
+
+/** New contents for a file ("Replace with a new version", vault files encrypted in the browser). */
+driveRoutes.put('/drive/nodes/:id/content', async (c) => {
+  const body = c.req.raw.body;
+  if (!body) throw badRequest('The file is empty');
+  const type = (c.req.header('content-type') || '').split(';')[0]!.trim() || undefined;
+  const node = await drive.replaceContent(c.req.param('id'), { body, type, size: Number(c.req.header('content-length') ?? 0) || undefined, vaultEncrypted: c.req.header('x-vault-encrypted') === '1' }, c.get('user'));
+  await audit(c, 'upload', node.id, { replaced: true, size: node.size });
+  return ok(c, node);
+});
+
+const vaultBody = z.object({ salt: z.string().min(16).max(200), iterations: z.number().int().min(100_000).max(5_000_000), wrappedKey: z.string().min(40).max(500) });
+driveRoutes.post('/drive/nodes/:id/vault', async (c) => {
+  const b = await parseBody(c, vaultBody);
+  await drive.makeVault(c.req.param('id'), b, c.get('user'));
+  await audit(c, 'settings_change', c.req.param('id'), { vaultCreated: true });
+  return ok(c, { vault: true }, 201);
+});
+driveRoutes.get('/drive/nodes/:id/vault', async (c) => ok(c, await drive.vaultKeyInfo(c.req.param('id'), c.get('user'))));
 
 /** Gives an item to someone else (the old owner keeps edit access). */
 driveRoutes.put('/drive/nodes/:id/owner', async (c) => {

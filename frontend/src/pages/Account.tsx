@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { API_URL } from '../api/client';
 import { api, type User } from '../api/drive';
 import { Avatar, errText } from '../components/dialogs';
 import { Button, Input, Spinner, cx, useToast } from '../components/ui';
@@ -69,6 +70,8 @@ export function Account() {
         <p className="mt-2 text-[12px] text-muted">Remembered in this browser only.</p>
       </section>
 
+      <MappedDrive />
+
       <section className="rounded-lg border border-line bg-panel p-4">
         <div className="mb-2 flex items-center gap-3">
           <h2 className="text-[14px] font-semibold">Where you are signed in</h2>
@@ -127,5 +130,73 @@ export function Account() {
         <p className="mt-2 text-[12px] text-muted">To sign out here, use Sign out in the account menu. That also ends your MDS sign-in in other MDS apps.</p>
       </section>
     </div>
+  );
+}
+
+/** Mapped drive (WebDAV): the address and app passwords, when an admin turned it on. */
+function MappedDrive() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const data = useQuery({ queryKey: ['app-passwords'], queryFn: api.appPasswords });
+  const [name, setName] = useState('');
+  const [made, setMade] = useState<string | null>(null);
+  if (!data.data?.enabled) return null;
+  const address = API_URL.replace(/\/api\/v1$/, '') + '/dav/';
+  return (
+    <section className="mb-6 rounded-lg border border-line bg-panel p-4">
+      <h2 className="mb-1 text-[14px] font-semibold">Mapped drive</h2>
+      <p className="mb-3 text-[13px] text-muted">
+        Open Drive as a network drive. Windows: File Explorer › This PC › Map network drive. Mac: Finder › Go › Connect to Server. Address: <code className="rounded bg-hover px-1">{address}</code>, user name:{' '}
+        <code className="rounded bg-hover px-1">{data.data.login}</code>, password: an app password below (one per device). Files open there without a watermark.
+      </p>
+      {made && (
+        <div className="mb-3 rounded-md border border-accent/40 bg-accent-soft p-3 text-[13px]">
+          <p className="mb-1 text-[12px] text-accent">The app password is shown only once.</p>
+          <code className="font-mono text-[15px]">{made}</code>
+          <button className="ml-3 text-[12px] text-accent hover:underline" onClick={() => setMade(null)}>
+            Done
+          </button>
+        </div>
+      )}
+      <form
+        className="mb-3 flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            const r = await api.createAppPassword(name.trim());
+            setMade(r.password);
+            setName('');
+            void qc.invalidateQueries({ queryKey: ['app-passwords'] });
+          } catch (err) {
+            toast(errText(err), 'error');
+          }
+        }}
+      >
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Device name, e.g. Office PC" className="max-w-xs" />
+        <Button variant="primary" disabled={!name.trim()}>
+          Make app password
+        </Button>
+      </form>
+      <ul className="divide-y divide-line">
+        {data.data.passwords.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 py-2 text-[13px]">
+            <span className="flex-1">
+              {p.name}
+              <span className="block text-[12px] text-muted">Made {when(p.createdAt)} · {p.lastUsedAt ? `used ${when(p.lastUsedAt)}` : 'not used yet'}</span>
+            </span>
+            <Button
+              variant="ghost"
+              className="text-danger"
+              onClick={async () => {
+                await api.revokeAppPassword(p.id).catch((e) => toast(errText(e), 'error'));
+                void qc.invalidateQueries({ queryKey: ['app-passwords'] });
+              }}
+            >
+              Revoke
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

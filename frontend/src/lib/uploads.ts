@@ -18,6 +18,8 @@ export interface Upload {
   parentId: string | null;
   /** Big files: the server's id for this upload, kept so Retry can carry on. */
   uploadId?: string;
+  /** Uploading into a vault: encrypted in this tab first. */
+  vaultId?: string | null;
 }
 
 const SINGLE_LIMIT = 32 * 1024 * 1024;
@@ -70,14 +72,14 @@ function send<T>(id: number, method: string, url: string, body: Blob, headers: R
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function sendSingle(u: Upload) {
+async function sendSingle(u: Upload, body: Blob) {
   const qs = u.parentId ? `?parentId=${u.parentId}` : '';
-  return send<Item>(u.id, 'PUT', `${API_URL}/drive/upload${qs}`, u.file, { 'X-File-Name': encodeURIComponent(u.name), 'Content-Type': u.file.type || 'application/octet-stream' }, (n) =>
-    patch(u.id, { sent: n }),
-  );
+  const headers: Record<string, string> = { 'X-File-Name': encodeURIComponent(u.name), 'Content-Type': u.file.type || 'application/octet-stream' };
+  if (u.vaultId) headers['X-Vault-Encrypted'] = '1';
+  return send<Item>(u.id, 'PUT', `${API_URL}/drive/upload${qs}`, body, headers, (n) => patch(u.id, { sent: Math.round((n / body.size) * u.size) }));
 }
 
-async function sendInPieces(u: Upload) {
+async function sendInPieces(u: Upload, body: Blob) {
   let uploadId = u.uploadId;
   let chunkSize = 8 * 1024 * 1024;
   let received = new Set<number>();
@@ -91,21 +93,23 @@ async function sendInPieces(u: Upload) {
     }
   }
   if (!uploadId) {
-    const st = await http.post<{ uploadId: string; chunkSize: number }>('/drive/uploads', { name: u.name, size: u.size, type: u.file.type, parentId: u.parentId });
+    const st = await http.post<{ uploadId: string; chunkSize: number }>('/drive/uploads', { name: u.name, size: body.size, type: u.file.type, parentId: u.parentId, vault: !!u.vaultId });
     uploadId = st.uploadId;
     chunkSize = st.chunkSize;
     patch(u.id, { uploadId });
   }
-  const chunks = Math.max(1, Math.ceil(u.size / chunkSize));
-  const sizeOf = (n: number) => Math.min(u.size, (n + 1) * chunkSize) - n * chunkSize;
+  const total = body.size;
+  const chunks = Math.max(1, Math.ceil(total / chunkSize));
+  const sizeOf = (n: number) => Math.min(total, (n + 1) * chunkSize) - n * chunkSize;
+  const shown = (bytes: number) => Math.round((bytes / total) * u.size);
   let done = [...received].reduce((t, n) => t + sizeOf(n), 0);
   for (let n = 0; n < chunks; n++) {
     if (received.has(n)) continue;
-    const blob = u.file.slice(n * chunkSize, n * chunkSize + sizeOf(n));
+    const blob = body.slice(n * chunkSize, n * chunkSize + sizeOf(n));
     for (let attempt = 1; ; attempt++) {
       if (cancelled.has(u.id)) throw new ApiError(0, 'CANCELLED', 'Cancelled');
       try {
-        await send(u.id, 'PUT', `${API_URL}/drive/uploads/${uploadId}/chunks/${n}`, blob, { 'Content-Type': 'application/octet-stream' }, (sent) => patch(u.id, { sent: done + sent }));
+        await send(u.id, 'PUT', `${API_URL}/drive/uploads/${uploadId}/chunks/${n}`, blob, { 'Content-Type': 'application/octet-stream' }, (sent) => patch(u.id, { sent: shown(done + sent) }));
         break;
       } catch (e) {
         if ((e as ApiError).code === 'CANCELLED' || attempt >= 3) throw e;
@@ -113,9 +117,18 @@ async function sendInPieces(u: Upload) {
       }
     }
     done += blob.size;
-    patch(u.id, { sent: done });
+    patch(u.id, { sent: shown(done) });
   }
   return http.post<Item>(`/drive/uploads/${uploadId}/complete`);
+}
+
+/** The bytes to send: the file itself, or (vault) the file encrypted in this tab. */
+async function prepare(u: Upload): Promise<Blob> {
+  if (!u.vaultId) return u.file;
+  const { keyFor, encryptFile } = await import('./vault');
+  const key = keyFor(u.vaultId);
+  if (!key) throw new ApiError(0, 'VAULT_LOCKED', 'The vault is locked. Unlock it, then Retry.');
+  return encryptFile(u.file, key);
 }
 
 function pump() {
@@ -123,7 +136,8 @@ function pump() {
   for (const u of uploads.filter((x) => x.status === 'waiting').slice(0, Math.max(0, PARALLEL - running))) {
     cancelled.delete(u.id);
     patch(u.id, { status: 'sending' });
-    (u.size > SINGLE_LIMIT ? sendInPieces(get(u.id)) : sendSingle(u))
+    prepare(u)
+      .then((body) => (body.size > SINGLE_LIMIT ? sendInPieces(get(u.id), body) : sendSingle(u, body)))
       .then(() => {
         patch(u.id, { status: 'done', sent: u.size, uploadId: undefined });
         onDone?.();
@@ -136,8 +150,8 @@ function pump() {
   }
 }
 
-export function addUploads(files: File[], parentId: string | null) {
-  uploads = [...uploads, ...files.map((file) => ({ id: nextId++, name: file.name, size: file.size, sent: 0, status: 'waiting' as const, file, parentId }))];
+export function addUploads(files: File[], parentId: string | null, vaultId?: string | null) {
+  uploads = [...uploads, ...files.map((file) => ({ id: nextId++, name: file.name, size: file.size, sent: 0, status: 'waiting' as const, file, parentId, vaultId: vaultId ?? null }))];
   emit();
   pump();
 }

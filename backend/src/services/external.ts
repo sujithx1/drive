@@ -21,6 +21,7 @@ export async function createLink(nodeId: string, input: { label: string; days: n
   const { node } = await requireCap(nodeId, user, 'link');
   if (node.type !== 'file' || !viewableExternally(node.mimeType)) throw badRequest('Only PDFs, images and text files can be shared with a link');
   if (node.scanStatus === 'infected') throw badRequest('This file was blocked by the virus scanner');
+  if (node.vaultId) throw badRequest('Vault files are encrypted and cannot be shared with a link');
   const token = randomBytes(24).toString('base64url');
   const emails = [...new Set(input.emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes('@')))];
   const [row] = await db

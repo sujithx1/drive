@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Copy, Download, ExternalLink, History, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
+import { Copy, Download, ExternalLink, FileUp, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { api, download, type Item, type Role, type User } from '../api/drive';
 import { ConfirmDialog, LinkDialog, MoveDialog, NameDialog, ShareDialog, errText, itemsLabel } from '../components/dialogs';
 import { Preview } from '../components/Preview';
 import { ShortcutsDialog } from '../components/Shortcuts';
 import { RequestAccessDialog, RulesDialog, ShareLinkDialog, TransferDialog } from '../components/security';
-import { ActivityDialog } from '../components/admin';
+import { ActivityDialog, PoolDialog } from '../components/admin';
+import { MakeVaultDialog, replaceVaultFile } from '../components/vault';
 import { useToast, type MenuItem } from '../components/ui';
 
 /**
@@ -20,7 +21,7 @@ type Ask =
   | { kind: 'empty' }
   | { kind: 'folder' | 'link'; parentId: string | null; label: string }
   | { kind: 'shortcuts' }
-  | { kind: 'shareLink' | 'transfer' | 'rules' | 'request' | 'activity'; item: Item };
+  | { kind: 'shareLink' | 'transfer' | 'rules' | 'request' | 'activity' | 'makeVault' | 'pool'; item: Item };
 
 interface Actions {
   open: (item: Item, siblings?: Item[]) => void;
@@ -119,7 +120,24 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       // Abilities come with each item; without them (older answers) fall back to ownership.
       const caps = item.caps ?? { edit: true, download: true, print: true, share: item.ownerId === me?.id || ctx.folderRole === 'owner', link: false };
       const policy = 'Not allowed by policy';
-      const viewable = item.type === 'file' && /^(application\/pdf|image\/|text\/(plain|markdown))/.test(item.mimeType ?? '');
+      const viewable = item.type === 'file' && !item.vaultId && /^(application\/pdf|image\/|text\/(plain|markdown))/.test(item.mimeType ?? '');
+      const vaultFile = item.type === 'file' && !!item.vaultId;
+      const replace = () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.onchange = () => {
+          const f = input.files?.[0];
+          if (f)
+            replaceVaultFile(item, f).then(
+              () => {
+                refresh();
+                toast('New version saved (encrypted)');
+              },
+              (e: Error) => toast(e.message, 'error'),
+            );
+        };
+        input.click();
+      };
       return [
         { label: item.type === 'link' ? 'Open link' : 'Open', icon: <ExternalLink size={15} />, onSelect: () => open(item) },
         ...(item.type !== 'link'
@@ -132,7 +150,17 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         ...(viewable && caps.link ? [{ label: 'Share link…', icon: <LinkIcon size={15} />, onSelect: () => setAsking({ kind: 'shareLink', item }) }] : []),
         { label: item.starred ? 'Remove star' : 'Add star', icon: item.starred ? <StarOff size={15} /> : <Star size={15} />, onSelect: () => star([item], !item.starred) },
         { label: 'Rename', icon: <Pencil size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'rename', item }) },
-        { label: 'Move to…', icon: <FolderInput size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'move', items: [item] }) },
+        {
+          label: 'Move to…',
+          icon: <FolderInput size={15} />,
+          disabled: !caps.edit || vaultFile,
+          hint: vaultFile ? 'Files cannot be moved in or out of a vault' : policy,
+          onSelect: () => setAsking({ kind: 'move', items: [item] }),
+        },
+        ...(vaultFile && caps.edit ? [{ label: 'Replace with a new version…', icon: <FileUp size={15} />, onSelect: replace }] : []),
+        ...(item.type === 'folder' && !item.vaultId && item.ownerId === me?.id && caps.download
+          ? [{ label: 'Make this folder a vault…', icon: <Lock size={15} />, onSelect: () => setAsking({ kind: 'makeVault', item }) }]
+          : []),
         ...(item.role === 'viewer' ? [{ label: 'Request edit access', icon: <KeyRound size={15} />, onSelect: () => setAsking({ kind: 'request', item }) }] : []),
         ...(item.ownerId === me?.id || me?.role === 'admin'
           ? [{ label: 'Transfer ownership…', icon: <UserRoundCog size={15} />, onSelect: () => setAsking({ kind: 'transfer', item }) }]
@@ -140,6 +168,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         ...(me?.role === 'admin'
           ? [
               { label: 'Activity', icon: <History size={15} />, onSelect: () => setAsking({ kind: 'activity', item }) },
+              ...(item.type === 'folder' ? [{ label: 'Storage pool…', icon: <HardDrive size={15} />, onSelect: () => setAsking({ kind: 'pool', item }) }] : []),
               { label: 'Access rules…', icon: <ShieldCheck size={15} />, onSelect: () => setAsking({ kind: 'rules', item }) },
             ]
           : []),
@@ -238,6 +267,8 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       {a?.kind === 'rules' && <RulesDialog item={a.item} onClose={close} />}
       {a?.kind === 'request' && <RequestAccessDialog item={a.item} onClose={close} />}
       {a?.kind === 'activity' && <ActivityDialog item={a.item} onClose={close} />}
+      {a?.kind === 'makeVault' && <MakeVaultDialog item={a.item} onClose={close} />}
+      {a?.kind === 'pool' && <PoolDialog item={a.item} onClose={close} />}
     </Ctx.Provider>
   );
 }

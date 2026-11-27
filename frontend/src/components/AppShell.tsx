@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Activity, Check, Clock, Files, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Activity, Check, Clock, Database, Files, Webhook, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
@@ -21,6 +21,8 @@ export interface Target {
   label: string;
   /** Which sidebar entry a folder belongs to. */
   root: 'my' | 'shared';
+  /** The folder on screen is a vault: uploads are encrypted, nothing else can be added. */
+  vaultId?: string | null;
 }
 const TargetCtx = createContext<{ target: Target; setTarget: (t: Target) => void; openUpload: () => void; openFolderUpload: () => void } | null>(null);
 export const useTarget = () => useContext(TargetCtx)!;
@@ -71,7 +73,7 @@ export function AppShell() {
           hidden
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
-            if (files.length) addUploads(files, where.folderId);
+            if (files.length) addUploads(files, where.folderId, where.vaultId);
             e.target.value = '';
           }}
         />
@@ -127,7 +129,11 @@ function Shell({ where }: { where: Target }) {
   };
 
   const viewOnly = !!user.personal;
-  const newItems: (MenuItem | 'sep')[] = viewOnly ? [{ label: 'Personal device: view only', disabled: true, onSelect: () => {} }] : [
+  const newItems: (MenuItem | 'sep')[] = viewOnly
+    ? [{ label: 'Personal device: view only', disabled: true, onSelect: () => {} }]
+    : where.vaultId
+      ? [{ label: `Upload files to ${where.label} (encrypted)`, icon: <Upload size={15} />, onSelect: openUpload }]
+      : [
     { label: `New folder in ${where.label}`, icon: <FolderPlus size={15} />, onSelect: () => actions.ask({ kind: 'folder', parentId: where.folderId, label: where.label }) },
     { label: `Upload files to ${where.label}`, icon: <Upload size={15} />, onSelect: openUpload },
     { label: `Upload folder to ${where.label}`, icon: <FolderUp size={15} />, onSelect: openFolderUpload },
@@ -196,6 +202,12 @@ function Shell({ where }: { where: Target }) {
             </NavLink>
             <NavLink small={small} to="/admin/audit" icon={<ScrollText size={16} />} active={path === '/admin/audit'}>
               Audit log
+            </NavLink>
+            <NavLink small={small} to="/admin/storage" icon={<Database size={16} />} active={path === '/admin/storage'}>
+              Storage
+            </NavLink>
+            <NavLink small={small} to="/admin/integrations" icon={<Webhook size={16} />} active={path === '/admin/integrations'}>
+              API &amp; webhooks
             </NavLink>
             <NavLink small={small} to="/admin/health" icon={<Activity size={16} />} active={path === '/admin/health'}>
               Health

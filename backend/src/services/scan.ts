@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { env } from '../config/env';
 import { db } from '../db';
 import { nodes } from '../db/schema';
-import { storage } from '../storage';
+import { poolStorage } from '../storage/pools';
 import { audit } from './audit';
 
 /**
@@ -102,10 +102,11 @@ async function work() {
     try {
       const [node] = await db.select().from(nodes).where(eq(nodes.id, id));
       if (!node?.storageKey) continue;
-      const body = storage.get(node.storageKey);
+      const store = await poolStorage(node.poolId);
+      const body = store.get(node.storageKey);
       const verdict = await scanStream(body instanceof Blob ? body.stream() : body);
       if (verdict.status === 'infected') {
-        await storage.delete(node.storageKey);
+        await store.delete(node.storageKey);
         await db.update(nodes).set({ scanStatus: 'infected', scanResult: verdict.signature, storageKey: null }).where(eq(nodes.id, id));
         console.warn(`Virus scanner blocked "${node.name}" (${id}): ${verdict.signature}`);
         await audit(null, 'scan_blocked', id, { signature: verdict.signature }, null);

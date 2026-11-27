@@ -41,7 +41,7 @@ async function pipe(body: ReadableStream<Uint8Array>, sink: { write(b: Uint8Arra
   await sink.end();
 }
 
-function localStorage(root: string): Storage {
+export function localStorage(root: string): Storage {
   const base = resolve(root);
   const pathOf = (key: string) => {
     const p = resolve(join(base, key));
@@ -67,13 +67,21 @@ function localStorage(root: string): Storage {
   };
 }
 
-function s3Storage(): Storage {
+export interface S3Config {
+  endpoint: string;
+  bucket: string;
+  region?: string;
+  accessKey?: string;
+  secretKey?: string;
+}
+
+export function s3Storage(cfg: S3Config = { endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET, region: env.S3_REGION, accessKey: env.S3_ACCESS_KEY, secretKey: env.S3_SECRET_KEY }): Storage {
   const client = new S3Client({
-    endpoint: env.S3_ENDPOINT,
-    bucket: env.S3_BUCKET,
-    region: env.S3_REGION,
-    accessKeyId: env.S3_ACCESS_KEY || undefined,
-    secretAccessKey: env.S3_SECRET_KEY || undefined,
+    endpoint: cfg.endpoint,
+    bucket: cfg.bucket,
+    region: cfg.region || 'us-east-1',
+    accessKeyId: cfg.accessKey || undefined,
+    secretAccessKey: cfg.secretKey || undefined,
   });
   return {
     kind: 's3',
@@ -95,6 +103,7 @@ function s3Storage(): Storage {
   };
 }
 
+/** The main storage, from .env (pool id "main"). */
 export const storage: Storage = env.S3_ENDPOINT ? s3Storage() : localStorage(env.LOCAL_STORAGE_DIR);
 
 /** A new key for an uploaded file: yyyy/mm/<uuid>. */

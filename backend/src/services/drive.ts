@@ -2,7 +2,8 @@ import { and, eq, isNull, sql as dsql } from 'drizzle-orm';
 import { env } from '../config/env';
 import { db, pg } from '../db';
 import { nodes, shares, stars, type Node, type User } from '../db/schema';
-import { newStorageKey, storage } from '../storage';
+import { newStorageKey, storage as mainStorage } from '../storage';
+import { poolForNewFile, poolStorage } from '../storage/pools';
 import { queueScan } from './scan';
 import { accessFor, accessForMany, type Caps } from './policy';
 import { quotaLeft } from './quota';
@@ -42,7 +43,7 @@ export interface Item {
 }
 
 const cols = (me: string) => pg`
-  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.scan_status as "scanStatus", n.size::float8 as size, n.parent_id as "parentId",
+  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.scan_status as "scanStatus", n.vault_id as "vaultId", n.size::float8 as size, n.parent_id as "parentId",
   n.created_at as "createdAt", n.updated_at as "updatedAt", n.trashed_at as "trashedAt",
   n.owner_id as "ownerId", u.name as "ownerName",
   exists(select 1 from stars s where s.node_id = n.id and s.user_id = ${me}) as starred,
@@ -151,7 +152,7 @@ export async function listFolder(folderId: string, user: User) {
       where n.parent_id = ${folderId} and n.trashed_at is null ${order}`,
     pathOf(folderId, user.id),
   ]);
-  return { folder: { id: node.id, name: node.name, role: roleName(role), caps, ownerId: node.ownerId }, ...where, items: await withAccess(items, user) };
+  return { folder: { id: node.id, name: node.name, role: roleName(role), caps, ownerId: node.ownerId, vaultId: node.vaultId }, ...where, items: await withAccess(items, user) };
 }
 
 export async function itemDetails(nodeId: string, user: User) {
@@ -201,17 +202,25 @@ async function freeName(name: string, parentId: string | null, ownerId: string, 
 }
 
 /** Where a new item goes: a folder the user may add to, or their own My drive (null). */
-async function targetFolder(parentId: string | null | undefined, user: User): Promise<string | null> {
+async function targetFolder(parentId: string | null | undefined, user: User, what: 'file' | 'folder' | 'link' = 'file'): Promise<string | null> {
   if (!parentId) return null;
   const { node } = await requireNode(parentId, user, ROLE.editor);
   if (node.type !== 'folder') throw badRequest('You can only add items to a folder');
+  if (node.vaultId && what !== 'file') throw badRequest('A vault folder holds uploaded files only');
   return node.id;
+}
+
+/** The vault a folder is (or null). */
+async function vaultOf(folderId: string | null) {
+  if (!folderId) return null;
+  const [r] = await pg<{ vaultId: string | null }[]>`select vault_id as "vaultId" from nodes where id = ${folderId}`;
+  return r?.vaultId ?? null;
 }
 
 // ---------- changes ----------
 
 export async function createFolder(name: string, parentId: string | null | undefined, user: User) {
-  const parent = await targetFolder(parentId, user);
+  const parent = await targetFolder(parentId, user, 'folder');
   const [row] = await db
     .insert(nodes)
     .values({ ownerId: user.id, parentId: parent, type: 'folder', name: await freeName(cleanName(name), parent, user.id) })
@@ -227,7 +236,7 @@ export async function createLink(name: string, url: string, parentId: string | n
     throw badRequest('Enter a full web address, starting with https://');
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw badRequest('Only http and https addresses can be saved');
-  const parent = await targetFolder(parentId, user);
+  const parent = await targetFolder(parentId, user, 'link');
   const clean = cleanName(name || u.hostname);
   const [row] = await db
     .insert(nodes)
@@ -246,14 +255,15 @@ export async function recordOpen(nodeId: string, user: User) {
 export async function zipEntries(ids: string[], user: User) {
   if (!ids.length || ids.length > 500) throw badRequest('Choose between 1 and 500 items');
   for (const id of ids) await requireNode(id, user);
-  const rows = await pg<{ id: string; path: string; key: string; size: number }[]>`
+  const rows = await pg<{ id: string; path: string; key: string; size: number; poolId: string | null; vaultId: string | null }[]>`
     with recursive tree as (
       select id, type, storage_key, name::text as path from nodes where id in ${pg(ids)} and trashed_at is null
       union all
       select n.id, n.type, n.storage_key, t.path || '/' || n.name from nodes n join tree t on n.parent_id = t.id
       where n.trashed_at is null
-    ) select t.id, t.path, t.storage_key as key, n.size::float8 as size from tree t join nodes n on n.id = t.id
+    ) select t.id, t.path, t.storage_key as key, n.size::float8 as size, n.pool_id as "poolId", n.vault_id as "vaultId" from tree t join nodes n on n.id = t.id
       where t.type = 'file' and t.storage_key is not null order by t.path`;
+  if (rows.some((r) => r.vaultId)) throw badRequest('Vault files are encrypted: download them one at a time');
   const access = await accessForMany(rows.map((r) => r.id), user);
   const blocked = rows.filter((r) => !access.get(r.id)?.caps.download).length;
   if (blocked) throw forbidden(`Not allowed by policy: you may not download ${blocked === rows.length ? 'these files' : `${blocked} of these ${rows.length} files`}`);
@@ -271,31 +281,56 @@ export async function zipEntries(ids: string[], user: User) {
 }
 
 export async function uploadFile(
-  input: { name: string; parentId?: string | null; type: string; body: ReadableStream<Uint8Array>; size?: number },
+  input: { name: string; parentId?: string | null; type: string; body: ReadableStream<Uint8Array>; size?: number; vaultEncrypted?: boolean },
   user: User,
 ) {
   const parent = await targetFolder(input.parentId, user);
+  const vaultId = await vaultOf(parent);
+  if (vaultId && !input.vaultEncrypted) throw badRequest('Files in a vault must be encrypted in your browser. Unlock the vault and upload again.');
+  if (!vaultId && input.vaultEncrypted) throw badRequest('This folder is not a vault');
   const name = cleanName(input.name);
   const left = await quotaLeft(user);
   if (input.size !== undefined && input.size > left) throw storageFull();
   const key = newStorageKey();
-  const size = await storage.put(key, input.body, input.type);
+  const poolId = await poolForNewFile(parent);
+  const store = await poolStorage(poolId);
+  const size = await store.put(key, input.body, input.type);
   if (size > left) {
-    await storage.delete(key);
+    await store.delete(key);
     throw storageFull();
   }
   try {
     const [row] = await db
       .insert(nodes)
-      .values({ ownerId: user.id, parentId: parent, type: 'file', name: await freeName(name, parent, user.id), mimeType: input.type, size, storageKey: key })
+      .values({ ownerId: user.id, parentId: parent, type: 'file', name: await freeName(name, parent, user.id), mimeType: input.type, size, storageKey: key, poolId, vaultId })
       .returning();
     if (parent) await db.update(nodes).set({ updatedAt: new Date() }).where(eq(nodes.id, parent));
-    await queueScan(row!.id, size);
+    if (!vaultId) await queueScan(row!.id, size); // vault files are encrypted: nothing to scan
     return row!;
   } catch (err) {
-    await storage.delete(key);
+    await store.delete(key);
     throw err;
   }
+}
+
+/** New contents for an existing file (mapped drive saves, vault "replace with a new version"). */
+export async function replaceContent(nodeId: string, input: { body: ReadableStream<Uint8Array>; type?: string; size?: number; vaultEncrypted?: boolean }, user: User) {
+  const { node } = await requireNode(nodeId, user, ROLE.editor);
+  if (node.type !== 'file') throw badRequest('Only files have contents');
+  if (node.vaultId && !input.vaultEncrypted) throw badRequest('Vault files must be encrypted in your browser');
+  const left = (await quotaLeft(node.ownerId === user.id ? user : ({ ...user, id: node.ownerId, quotaMb: null } as User))) + node.size;
+  if (input.size !== undefined && input.size > left) throw storageFull();
+  const key = newStorageKey();
+  const store = await poolStorage(node.poolId);
+  const size = await store.put(key, input.body, input.type ?? node.mimeType ?? 'application/octet-stream');
+  const [row] = await db
+    .update(nodes)
+    .set({ storageKey: key, size, mimeType: input.type ?? node.mimeType, updatedAt: new Date(), scanStatus: null, scanResult: null })
+    .where(eq(nodes.id, nodeId))
+    .returning();
+  if (node.storageKey) await store.delete(node.storageKey);
+  if (!node.vaultId) await queueScan(nodeId, size);
+  return row!;
 }
 
 const storageFull = () => new AppError(413, 'STORAGE_FULL', 'Your storage is full. Delete files (and empty the trash) or ask an admin for more space.');
@@ -309,6 +344,9 @@ export async function renameNode(nodeId: string, name: string, user: User) {
 
 export async function moveNode(nodeId: string, toFolderId: string | null, user: User) {
   const { node, role } = await requireNode(nodeId, user, ROLE.editor);
+  if ((node.vaultId && node.vaultId !== node.id) || (await vaultOf(toFolderId))) {
+    throw badRequest('Files cannot be moved in or out of a vault. Upload them into the vault instead.');
+  }
   if (toFolderId === null) {
     // To the top of My drive: only the owner (it lands in their own My drive).
     if (role < ROLE.owner || node.ownerId !== user.id) throw forbidden('Only the owner can move this to My drive');
@@ -360,14 +398,14 @@ export async function restoreNode(nodeId: string, user: User) {
 /** Deletes items and their bytes for good. */
 export async function purge(ids: string[]) {
   if (!ids.length) return 0;
-  const keys = await pg<{ key: string }[]>`
+  const keys = await pg<{ key: string; poolId: string | null }[]>`
     with recursive tree as (
-      select id, storage_key from nodes where id in ${pg(ids)}
+      select id, storage_key, pool_id from nodes where id in ${pg(ids)}
       union all
-      select n.id, n.storage_key from nodes n join tree t on n.parent_id = t.id
-    ) select distinct storage_key as key from tree where storage_key is not null`;
+      select n.id, n.storage_key, n.pool_id from nodes n join tree t on n.parent_id = t.id
+    ) select distinct storage_key as key, pool_id as "poolId" from tree where storage_key is not null`;
   await pg`delete from nodes where id in ${pg(ids)}`;
-  for (const { key } of keys) await storage.delete(key);
+  for (const { key, poolId } of keys) await (await poolStorage(poolId)).delete(key);
   return ids.length;
 }
 
@@ -408,7 +446,7 @@ export async function usage(user: User) {
     .where(and(eq(nodes.ownerId, user.id), dsql`${nodes.trashedAt} is not null`));
   const left = await quotaLeft(user);
   const used = r?.used ?? 0;
-  return { used, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: storage.kind, quota: Number.isFinite(left) ? used + left : null };
+  return { used, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: mainStorage.kind, quota: Number.isFinite(left) ? used + left : null };
 }
 
 // ---------- sharing ----------
@@ -458,6 +496,35 @@ export async function transferOwnership(nodeId: string, toUserId: string, user: 
   });
 }
 
+// ---------- vault folders ----------
+
+/**
+ * Makes an empty folder a vault. The browser made a random vault key, wrapped it with a key
+ * derived from the passphrase (PBKDF2), and sends only the wrapped key and the salt.
+ */
+export async function makeVault(folderId: string, input: { salt: string; iterations: number; wrappedKey: string }, user: User) {
+  const { node, caps } = await requireNode(folderId, user);
+  if (node.type !== 'folder') throw badRequest('Only a folder can become a vault');
+  if (node.ownerId !== user.id) throw forbidden('Only the owner can make this folder a vault');
+  if (!caps.download) throw forbidden('Not allowed by policy: vaults need download access');
+  if (node.vaultId) throw badRequest('This folder is a vault already');
+  const [inside] = await pg<{ n: number }[]>`select count(*)::int as n from nodes where parent_id = ${folderId}`;
+  if ((inside?.n ?? 0) > 0) throw badRequest('Only an empty folder (its trash included) can become a vault');
+  await pg.begin(async (tx) => {
+    await tx`insert into vaults (id, salt, iterations, wrapped_key, created_by) values (${folderId}, ${input.salt}, ${input.iterations}, ${input.wrappedKey}, ${user.id})`;
+    await tx`update nodes set vault_id = ${folderId} where id = ${folderId}`;
+  });
+}
+
+export async function vaultKeyInfo(nodeId: string, user: User) {
+  const { node } = await requireNode(nodeId, user);
+  if (!node.vaultId) throw badRequest('This is not in a vault');
+  const [v] = await pg<{ id: string; salt: string; iterations: number; wrappedKey: string }[]>`
+    select id, salt, iterations, wrapped_key as "wrappedKey" from vaults where id = ${node.vaultId}`;
+  if (!v) throw notFound('Vault');
+  return v;
+}
+
 /** A file's bytes, for the download / preview route. */
 export async function fileFor(nodeId: string) {
   const [node] = await db
@@ -466,5 +533,5 @@ export async function fileFor(nodeId: string) {
     .where(and(eq(nodes.id, nodeId), eq(nodes.type, 'file'), isNull(nodes.trashedAt)));
   if (node?.scanStatus === 'infected') throw new AppError(403, 'BLOCKED', 'The virus scanner blocked this file. It cannot be opened or downloaded; ask the owner to delete it.');
   if (!node?.storageKey) throw notFound('File');
-  return { node, key: node.storageKey };
+  return { node, key: node.storageKey, store: await poolStorage(node.poolId) };
 }

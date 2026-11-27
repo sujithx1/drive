@@ -5,7 +5,9 @@ import { sessions, users } from '../db/schema';
 import { storage } from '../storage';
 import { AUDIT_GROUPS, auditCsv, queryAudit } from '../services/audit';
 import { purge } from '../services/drive';
+import { addPool, listPools, moveJob, pinFolder, removePool, setDefaultPool, startMove } from '../services/pools-admin';
 import { scannerOn, scannerPing } from '../services/scan';
+import { EVENT_NAMES, createApiKey, createWebhook, deleteWebhook, deliveries, emit, listApiKeys, listWebhooks, revokeApiKey, setWebhookActive } from '../services/integrations';
 import { recentFailures } from '../utils/failures';
 import { notFound } from '../utils/response';
 import { publicUser } from './auth';
@@ -179,4 +181,85 @@ adminRoutes.get('/admin/health', async (c) => {
     failures: recentFailures.slice(0, 20),
     uptimeSeconds: Math.round(process.uptime()),
   });
+});
+
+// ---------- API keys and webhooks ----------
+
+adminRoutes.get('/admin/api-keys', async (c) => ok(c, await listApiKeys()));
+adminRoutes.post('/admin/api-keys', async (c) => {
+  const { name } = await parseBody(c, z.object({ name: z.string().max(80).default('') }));
+  const r = await createApiKey(name, c.get('user'));
+  await audit(c, 'settings_change', null, { apiKeyCreated: r.key.name });
+  return ok(c, r, 201);
+});
+adminRoutes.delete('/admin/api-keys/:id', async (c) => {
+  const k = await revokeApiKey(c.req.param('id'));
+  await audit(c, 'settings_change', null, { apiKeyRevoked: k.name });
+  return ok(c, { revoked: true });
+});
+
+adminRoutes.get('/admin/webhooks', async (c) => ok(c, { webhooks: await listWebhooks(), events: EVENT_NAMES }));
+adminRoutes.post('/admin/webhooks', async (c) => {
+  const b = await parseBody(c, z.object({ url: z.string().max(500), events: z.array(z.string()).min(1) }));
+  const r = await createWebhook(b.url, b.events, c.get('user'));
+  await audit(c, 'settings_change', null, { webhookCreated: b.url });
+  return ok(c, r, 201);
+});
+adminRoutes.patch('/admin/webhooks/:id', async (c) => {
+  const { active } = await parseBody(c, z.object({ active: z.boolean() }));
+  await setWebhookActive(c.req.param('id'), active);
+  return ok(c, { active });
+});
+adminRoutes.delete('/admin/webhooks/:id', async (c) => {
+  await deleteWebhook(c.req.param('id'));
+  await audit(c, 'settings_change', null, { webhookDeleted: c.req.param('id') });
+  return ok(c, { deleted: true });
+});
+adminRoutes.post('/admin/webhooks/:id/test', async (c) => {
+  await emit('ping', { message: 'Test from Drive', by: c.get('user').name }, c.req.param('id'));
+  return ok(c, { sent: true });
+});
+adminRoutes.get('/admin/webhooks/:id/deliveries', async (c) => ok(c, await deliveries(c.req.param('id'))));
+
+// ---------- storage pools ----------
+
+adminRoutes.get('/admin/pools', async (c) => ok(c, { pools: await listPools(), move: moveJob }));
+const poolBody = z.object({
+  name: z.string().min(1).max(60),
+  kind: z.enum(['local', 's3']),
+  dir: z.string().max(500).optional(),
+  endpoint: z.string().max(500).optional(),
+  bucket: z.string().max(100).optional(),
+  region: z.string().max(50).optional(),
+  accessKey: z.string().max(200).optional(),
+  secretKey: z.string().max(200).optional(),
+});
+adminRoutes.post('/admin/pools', async (c) => {
+  const b = await parseBody(c, poolBody);
+  const id = await addPool(b);
+  await audit(c, 'settings_change', null, { poolAdded: id, kind: b.kind });
+  return ok(c, { id }, 201);
+});
+adminRoutes.put('/admin/pools/default', async (c) => {
+  const { id } = await parseBody(c, z.object({ id: z.string().min(1) }));
+  await setDefaultPool(id);
+  await audit(c, 'settings_change', null, { defaultPool: id });
+  return ok(c, { default: id });
+});
+adminRoutes.delete('/admin/pools/:id', async (c) => {
+  await removePool(c.req.param('id'));
+  await audit(c, 'settings_change', null, { poolRemoved: c.req.param('id') });
+  return ok(c, { removed: true });
+});
+adminRoutes.post('/admin/pools/move', async (c) => {
+  const b = await parseBody(c, z.object({ from: z.string().min(1), to: z.string().min(1) }));
+  await startMove(b.from, b.to);
+  await audit(c, 'settings_change', null, { poolMove: b });
+  return ok(c, moveJob);
+});
+adminRoutes.put('/admin/folders/:id/pool', async (c) => {
+  const { poolId } = await parseBody(c, z.object({ poolId: z.string().nullable() }));
+  await pinFolder(c.req.param('id'), poolId);
+  await audit(c, 'settings_change', c.req.param('id'), { folderPool: poolId });
+  return ok(c, { poolId });
 });
