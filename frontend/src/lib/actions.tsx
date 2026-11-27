@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Copy, Download, ExternalLink, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
+import { Copy, Download, ExternalLink, History, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { api, download, type Item, type Role, type User } from '../api/drive';
 import { ConfirmDialog, LinkDialog, MoveDialog, NameDialog, ShareDialog, errText, itemsLabel } from '../components/dialogs';
 import { Preview } from '../components/Preview';
 import { ShortcutsDialog } from '../components/Shortcuts';
 import { RequestAccessDialog, RulesDialog, ShareLinkDialog, TransferDialog } from '../components/security';
+import { ActivityDialog } from '../components/admin';
 import { useToast, type MenuItem } from '../components/ui';
 
 /**
@@ -19,7 +20,7 @@ type Ask =
   | { kind: 'empty' }
   | { kind: 'folder' | 'link'; parentId: string | null; label: string }
   | { kind: 'shortcuts' }
-  | { kind: 'shareLink' | 'transfer' | 'rules' | 'request'; item: Item };
+  | { kind: 'shareLink' | 'transfer' | 'rules' | 'request' | 'activity'; item: Item };
 
 interface Actions {
   open: (item: Item, siblings?: Item[]) => void;
@@ -136,7 +137,12 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         ...(item.ownerId === me?.id || me?.role === 'admin'
           ? [{ label: 'Transfer ownership…', icon: <UserRoundCog size={15} />, onSelect: () => setAsking({ kind: 'transfer', item }) }]
           : []),
-        ...(me?.role === 'admin' ? [{ label: 'Access rules…', icon: <ShieldCheck size={15} />, onSelect: () => setAsking({ kind: 'rules', item }) }] : []),
+        ...(me?.role === 'admin'
+          ? [
+              { label: 'Activity', icon: <History size={15} />, onSelect: () => setAsking({ kind: 'activity', item }) },
+              { label: 'Access rules…', icon: <ShieldCheck size={15} />, onSelect: () => setAsking({ kind: 'rules', item }) },
+            ]
+          : []),
         'sep',
         { label: 'Move to trash', icon: <Trash2 size={15} />, danger: true, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'trash', items: [item] }) },
       ];
@@ -231,6 +237,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       {a?.kind === 'transfer' && <TransferDialog item={a.item} onClose={close} />}
       {a?.kind === 'rules' && <RulesDialog item={a.item} onClose={close} />}
       {a?.kind === 'request' && <RequestAccessDialog item={a.item} onClose={close} />}
+      {a?.kind === 'activity' && <ActivityDialog item={a.item} onClose={close} />}
     </Ctx.Provider>
   );
 }

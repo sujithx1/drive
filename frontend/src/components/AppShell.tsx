@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Clock, FolderPlus, FolderUp, ShieldCheck, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Activity, Check, Clock, Files, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
 import { ActionsProvider, useActions } from '../lib/actions';
 import { bytes } from '../lib/format';
+import { getTheme, setTheme, type Theme } from '../lib/theme';
 import { addFolderUploads, addUploads, setUploadDoneHandler } from '../lib/uploads';
 import { CommandBox } from './CommandBox';
 import { DetailsPanel } from './DetailsPanel';
@@ -187,8 +188,17 @@ function Shell({ where }: { where: Target }) {
             <NavLink small={small} to="/admin/rules" icon={<ShieldCheck size={16} />} active={path === '/admin/rules'}>
               Access rules
             </NavLink>
+            <NavLink small={small} to="/admin/files" icon={<Files size={16} />} active={path === '/admin/files'}>
+              Files
+            </NavLink>
             <NavLink small={small} to="/admin/links" icon={<Link2 size={16} />} active={path === '/admin/links'}>
               External links
+            </NavLink>
+            <NavLink small={small} to="/admin/audit" icon={<ScrollText size={16} />} active={path === '/admin/audit'}>
+              Audit log
+            </NavLink>
+            <NavLink small={small} to="/admin/health" icon={<Activity size={16} />} active={path === '/admin/health'}>
+              Health
             </NavLink>
           </>
         )}
@@ -258,6 +268,14 @@ function Shell({ where }: { where: Target }) {
                   menuAt(
                     e,
                     [
+                      { label: 'Profile & security', icon: <UserRound size={15} />, onSelect: () => navigate({ to: '/account' }) },
+                      'sep',
+                      ...(['system', 'light', 'dark'] as Theme[]).map((t) => ({
+                        label: `${t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'} theme`,
+                        icon: getTheme() === t ? <Check size={15} /> : <span />,
+                        onSelect: () => setTheme(t),
+                      })),
+                      'sep',
                       {
                         label: 'Sign out',
                         icon: <LogOut size={15} />,

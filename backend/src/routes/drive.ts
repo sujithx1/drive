@@ -50,19 +50,24 @@ driveRoutes.get('/drive/nodes/:id', async (c) => {
 const folderBody = z.object({ name: z.string().min(1).max(200), parentId: z.string().uuid().nullish() });
 driveRoutes.post('/drive/folders', async (c) => {
   const b = await parseBody(c, folderBody);
-  return ok(c, await drive.createFolder(b.name, b.parentId, c.get('user')), 201);
+  const f = await drive.createFolder(b.name, b.parentId, c.get('user'));
+  await audit(c, 'folder_create', f.id, { parentId: b.parentId ?? null });
+  return ok(c, f, 201);
 });
 
 const linkBody = z.object({ name: z.string().max(200).default(''), url: z.string().min(4).max(2000), parentId: z.string().uuid().nullish() });
 driveRoutes.post('/drive/links', async (c) => {
   const b = await parseBody(c, linkBody);
-  return ok(c, await drive.createLink(b.name, b.url, b.parentId, c.get('user')), 201);
+  const l = await drive.createLink(b.name, b.url, b.parentId, c.get('user'));
+  await audit(c, 'link_save', l.id, { url: l.url });
+  return ok(c, l, 201);
 });
 
 /** Opening a saved web link (files are recorded when their link is made). */
 driveRoutes.post('/drive/nodes/:id/open', async (c) => {
   const { node } = await drive.requireNode(c.req.param('id'), c.get('user'));
   await drive.recordOpen(node.id, c.get('user'));
+  await audit(c, 'view', node.id);
   return ok(c, { url: node.url });
 });
 
@@ -79,7 +84,11 @@ driveRoutes.put('/drive/uploads/:id/chunks/:n', async (c) => {
   if (!body) throw badRequest('The piece is empty');
   return ok(c, await chunked.putChunk(c.req.param('id'), Number(c.req.param('n')), body, c.get('user')));
 });
-driveRoutes.post('/drive/uploads/:id/complete', async (c) => ok(c, await chunked.completeChunked(c.req.param('id'), c.get('user')), 201));
+driveRoutes.post('/drive/uploads/:id/complete', async (c) => {
+  const node = await chunked.completeChunked(c.req.param('id'), c.get('user'));
+  await audit(c, 'upload', node.id, { size: node.size, pieces: true });
+  return ok(c, node, 201);
+});
 driveRoutes.delete('/drive/uploads/:id', async (c) => {
   await chunked.cancelChunked(c.req.param('id'), c.get('user'));
   return ok(c, { cancelled: true });
@@ -91,6 +100,7 @@ driveRoutes.post('/drive/zip', async (c) => {
   const { ids } = await parseBody(c, zipBody);
   const entries = await drive.zipEntries(ids, c.get('user'));
   if (!entries.length) throw badRequest('There are no files in what you chose');
+  for (const id of ids) await audit(c, 'download', id, { zip: true, files: entries.length });
   return ok(c, { url: `${apiBaseOf(c.req.url)}/files/zip/${zipToken(ids, c.get('user').id)}`, files: entries.length });
 });
 
@@ -113,6 +123,7 @@ driveRoutes.put('/drive/upload', async (c) => {
   }
   const type = (c.req.header('content-type') || 'application/octet-stream').split(';')[0]!.trim();
   const node = await drive.uploadFile({ name, parentId: c.req.query('parentId') || null, type, body, size: size || undefined }, c.get('user'));
+  await audit(c, 'upload', node.id, { size: node.size });
   return ok(c, node, 201);
 });
 
@@ -122,25 +133,38 @@ driveRoutes.patch('/drive/nodes/:id', async (c) => {
   const id = c.req.param('id');
   const user = c.get('user');
   let node = null;
-  if (b.parentId !== undefined) node = await drive.moveNode(id, b.parentId, user);
-  if (b.name !== undefined) node = await drive.renameNode(id, b.name, user);
+  if (b.parentId !== undefined) {
+    node = await drive.moveNode(id, b.parentId, user);
+    await audit(c, 'move', id, { to: b.parentId });
+  }
+  if (b.name !== undefined) {
+    node = await drive.renameNode(id, b.name, user);
+    await audit(c, 'rename', id, { name: node.name });
+  }
   if (!node) throw badRequest('Nothing to change');
   return ok(c, node);
 });
 
 driveRoutes.post('/drive/nodes/:id/trash', async (c) => {
   await drive.trashNode(c.req.param('id'), c.get('user'));
+  await audit(c, 'trash', c.req.param('id'));
   return ok(c, { trashed: true });
 });
 driveRoutes.post('/drive/nodes/:id/restore', async (c) => {
   await drive.restoreNode(c.req.param('id'), c.get('user'));
+  await audit(c, 'restore', c.req.param('id'));
   return ok(c, { restored: true });
 });
 driveRoutes.delete('/drive/nodes/:id', async (c) => {
+  await audit(c, 'delete', c.req.param('id')); // written first: the name is gone afterwards
   await drive.deleteForever(c.req.param('id'), c.get('user'));
   return ok(c, { deleted: true });
 });
-driveRoutes.delete('/drive/trash', async (c) => ok(c, { deleted: await drive.emptyTrash(c.get('user')) }));
+driveRoutes.delete('/drive/trash', async (c) => {
+  const deleted = await drive.emptyTrash(c.get('user'));
+  await audit(c, 'delete', null, { emptyTrash: true, items: deleted });
+  return ok(c, { deleted });
+});
 
 driveRoutes.put('/drive/nodes/:id/star', async (c) => {
   await drive.setStar(c.req.param('id'), true, c.get('user'));
@@ -162,6 +186,8 @@ driveRoutes.get('/drive/nodes/:id/link', async (c) => {
   if (node.type !== 'file') throw badRequest('Only files can be opened this way');
   if (node.scanStatus === 'infected') throw new AppError(403, 'BLOCKED', 'The virus scanner blocked this file. It cannot be opened or downloaded; ask the owner to delete it.');
   await drive.recordOpen(id, user);
+  const purpose = c.req.query('purpose') === 'download' && caps.download ? 'download' : 'view';
+  await audit(c, purpose, id);
   const base = `${apiBaseOf(c.req.url)}/files/${id}`;
   const watermark = !caps.download || user.personal
     ? { name: user.name, contact: user.phone ?? user.email ?? '', code: `${id.slice(0, 4)}-${user.id.slice(0, 4)}`.toUpperCase() }
@@ -180,6 +206,7 @@ driveRoutes.get('/drive/nodes/:id/link', async (c) => {
 driveRoutes.put('/drive/nodes/:id/owner', async (c) => {
   const { userId } = await parseBody(c, z.object({ userId: z.string().uuid() }));
   await drive.transferOwnership(c.req.param('id'), userId, c.get('user'));
+  await audit(c, 'transfer', c.req.param('id'), { to: userId });
   return ok(c, { transferred: true });
 });
 
@@ -203,9 +230,11 @@ const shareBody = z.object({ userId: z.string().uuid(), role: z.enum(['viewer', 
 driveRoutes.post('/drive/nodes/:id/shares', async (c) => {
   const b = await parseBody(c, shareBody);
   await drive.share(c.req.param('id'), b.userId, b.role, c.get('user'));
+  await audit(c, 'share', c.req.param('id'), { with: b.userId, role: b.role });
   return ok(c, await drive.listShares(c.req.param('id'), c.get('user')));
 });
 driveRoutes.delete('/drive/nodes/:id/shares/:userId', async (c) => {
   await drive.unshare(c.req.param('id'), c.req.param('userId'), c.get('user'));
+  await audit(c, 'unshare', c.req.param('id'), { with: c.req.param('userId') });
   return ok(c, { removed: true });
 });

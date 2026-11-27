@@ -4,7 +4,8 @@ import { forgetSession, localUserFor, mdsUserFor } from '../auth/sessions';
 import { env } from '../config/env';
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
-import { sessions } from '../db/schema';
+import { sessions, users } from '../db/schema';
+import { audit } from '../services/audit';
 import { authMiddleware, credentialOf, hashSession, sessionRow, type Viewer } from '../middlewares/auth';
 import type { User } from '../db/schema';
 import { AppError, ok } from '../utils/response';
@@ -40,6 +41,7 @@ authRoutes.post('/auth/session', async (c) => {
   const personal = body.personal === true;
   if (old) await db.update(sessions).set({ personal, lastSeenAt: new Date() }).where(eq(sessions.id, old.id));
   const s = old ? { ...old, personal } : await sessionRow(c, token, user, personal);
+  await audit(c, 'sign_in', null, { personal, device: c.req.header('user-agent')?.slice(0, 120) }, user);
   return ok(c, { user: me({ ...user, personal: s.personal, sessionId: s.id }) });
 });
 
@@ -49,7 +51,11 @@ authRoutes.post('/auth/logout', async (c) => {
   let ssoEnded = false;
   if (token) {
     forgetSession(token);
-    await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.sessionHash, hashSession(token)));
+    const [row] = await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.sessionHash, hashSession(token))).returning();
+    if (row) {
+      const [u] = await db.select().from(users).where(eq(users.id, row.userId));
+      if (u) await audit(c, 'sign_out', null, {}, u);
+    }
     ssoEnded = await logoutMdsSession(token);
   }
   return ok(c, { loggedOut: true, ssoEnded });

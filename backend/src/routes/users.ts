@@ -8,6 +8,7 @@ import { requireAdmin } from '../middlewares/auth';
 import { badRequest, notFound, ok } from '../utils/response';
 import { parseBody } from '../utils/validate';
 import { publicUser } from './auth';
+import { audit } from '../services/audit';
 
 export const userRoutes = new Hono();
 
@@ -42,6 +43,7 @@ userRoutes.post('/admin/users', requireAdmin, async (c) => {
   const [exists] = await db.select().from(users).where(eq(users.phone, phone));
   if (exists) throw badRequest('This phone is already added');
   const [u] = await db.insert(users).values({ phone, name: b.name.trim() || phone, role: b.role }).returning();
+  await audit(c, 'user_add', u!.id, { role: b.role });
   return ok(c, publicUser(u!), 201);
 });
 
@@ -58,5 +60,6 @@ userRoutes.patch('/admin/users/:id', requireAdmin, async (c) => {
   if (id === c.get('user').id && (b.role === 'user' || b.active === false)) throw badRequest('You cannot remove your own admin access');
   const [u] = await db.update(users).set(b).where(eq(users.id, id)).returning();
   if (!u) throw notFound('User');
+  await audit(c, 'user_change', u.id, b);
   return ok(c, publicUser(u));
 });

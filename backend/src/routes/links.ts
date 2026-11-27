@@ -33,7 +33,7 @@ export const publicRoutes = new Hono();
 publicRoutes.post('/public/links/:token', async (c) => {
   const { email } = await parseBody(c, z.object({ email: z.string().max(200).optional() }));
   const { link, node } = await openLink(c.req.param('token'), email);
-  console.log(JSON.stringify({ audit: 'link_open', target: node.id, linkId: link.id, email: email ?? null }));
+  await audit(c, 'link_open', node.id, { linkId: link.id, label: link.label, email: email ?? null }, null);
   const u = new URL(c.req.url);
   const base = `${u.origin}${u.pathname.replace(/\/public\/.*$/, '')}`;
   return ok(c, {

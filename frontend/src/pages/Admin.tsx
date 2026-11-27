@@ -3,6 +3,7 @@ import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api, type User } from '../api/drive';
 import { Avatar } from '../components/dialogs';
+import { PersonPanel } from '../components/admin';
 import { Button, Dialog, Input, Spinner, cx, useToast } from '../components/ui';
 import { bytes, when } from '../lib/format';
 
@@ -13,6 +14,7 @@ export function Admin() {
   const me = qc.getQueryData<User>(['me']);
   const users = useQuery({ queryKey: ['admin-users'], queryFn: api.adminUsers });
   const [adding, setAdding] = useState(false);
+  const [person, setPerson] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
 
   const settings = useQuery({ queryKey: ['admin-settings'], queryFn: api.settings });
@@ -80,11 +82,11 @@ export function Admin() {
               {rows.map((u) => (
                 <tr key={u.id} className={cx('border-b border-line last:border-0', !u.active && 'text-muted')}>
                   <td className="px-4 py-2">
-                    <span className="flex items-center gap-2.5">
+                    <button className="flex items-center gap-2.5 text-left hover:underline" onClick={() => setPerson(u.id)}>
                       <Avatar name={u.name} size={26} />
                       {u.name}
                       {u.id === me?.id && <span className="text-[12px] text-faint">(you)</span>}
-                    </span>
+                    </button>
                   </td>
                   <td className="px-4 py-2 tabular">{u.phone ?? '—'}</td>
                   <td className="px-4 py-2 tabular text-muted">{u.lastLoginAt ? when(u.lastLoginAt) : 'Never'}</td>
@@ -124,6 +126,7 @@ export function Admin() {
         </div>
       )}
       {adding && <AddPerson onClose={() => setAdding(false)} />}
+      {person && <PersonPanel userId={person} onClose={() => setPerson(null)} />}
     </div>
   );
 }

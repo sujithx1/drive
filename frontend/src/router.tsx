@@ -3,6 +3,10 @@ import { getSession } from './api/client';
 import { AppShell } from './components/AppShell';
 import { Admin } from './pages/Admin';
 import { AdminLinks } from './pages/AdminLinks';
+import { AdminFiles } from './pages/AdminFiles';
+import { AuditLog } from './pages/AuditLog';
+import { Health } from './pages/Health';
+import { Account } from './pages/Account';
 import { AdminRules } from './pages/AdminRules';
 import { PublicLink } from './pages/PublicLink';
 import { AuthCallback } from './pages/AuthCallback';
@@ -82,12 +86,31 @@ const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', c
 const adminRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin', component: Admin });
 const adminRulesRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/rules', component: AdminRules });
 const adminLinksRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/links', component: AdminLinks });
+const adminFilesRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/files', component: AdminFiles });
+const adminHealthRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/health', component: Health });
+const accountRoute = createRoute({ getParentRoute: () => appRoute, path: '/account', component: Account });
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const adminAuditRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/audit',
+  validateSearch: (s: Record<string, unknown>) => ({
+    group: str(s.group),
+    actorId: str(s.actorId),
+    actorName: str(s.actorName),
+    targetId: str(s.targetId),
+    targetName: str(s.targetName),
+    from: str(s.from),
+    to: str(s.to),
+    q: str(s.q),
+  }),
+  component: AuditLog,
+});
 
 const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
   publicLinkRoute,
-  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute]),
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

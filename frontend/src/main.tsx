@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { ToastProvider } from './components/ui';
 import './index.css';
 import { router } from './router';
+import { applyTheme } from './lib/theme';
+
+applyTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

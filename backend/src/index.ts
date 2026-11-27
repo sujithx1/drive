@@ -16,6 +16,9 @@ import { purgeOldTrash } from './services/drive';
 import { resumePendingScans, scannerOn } from './services/scan';
 import { storage } from './storage';
 import { AppError, fail, ok } from './utils/response';
+import { audit } from './services/audit';
+import { noteFailure } from './utils/failures';
+import { meRoutes } from './routes/me';
 
 export const app = new Hono();
 
@@ -50,15 +53,21 @@ signedIn.route('/', driveRoutes);
 signedIn.route('/', linkRoutes);
 signedIn.route('/', userRoutes);
 signedIn.route('/', adminRoutes);
+signedIn.route('/', meRoutes);
 api.route('/', signedIn);
 
 app.route('/api/v1', api);
 app.get('/', (c) => ok(c, { name: 'Drive API', docs: '/api/v1/health' }));
 
-app.onError((err, c) => {
-  if (err instanceof AppError) return fail(c, err.status, err.code, err.message);
+app.onError(async (err, c) => {
+  if (err instanceof AppError) {
+    // Refused attempts on signed-in requests are kept in the audit log.
+    if (err.status === 403 && c.get('user')) await audit(c, 'denied', /[0-9a-f-]{36}/i.exec(c.req.path)?.[0] ?? null, { path: c.req.path, method: c.req.method, reason: err.message });
+    return fail(c, err.status, err.code, err.message);
+  }
   if (err instanceof HTTPException) return err.getResponse();
   console.error(err);
+  noteFailure(`${c.req.method} ${c.req.path}`, String((err as Error)?.message ?? err));
   return fail(c, 500, 'SERVER_ERROR', 'Something went wrong on the server');
 });
 app.notFound((c) => fail(c, 404, 'NOT_FOUND', 'No such endpoint'));

@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { db } from '../db';
 import { nodes } from '../db/schema';
 import { storage } from '../storage';
+import { audit } from './audit';
 
 /**
  * Virus scan with ClamAV (clamd's INSTREAM command over TCP). Off when CLAMAV_HOST is empty.
@@ -60,6 +61,24 @@ export function scanStream(body: ReadableStream<Uint8Array>): Promise<Verdict> {
   });
 }
 
+/** Does clamd answer? (PING → PONG) */
+export function scannerPing(): Promise<boolean> {
+  if (!scannerOn()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const socket = connect({ host: env.CLAMAV_HOST, port: env.CLAMAV_PORT });
+    let text = '';
+    const done = (ok: boolean) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(3000, () => done(false));
+    socket.on('error', () => done(false));
+    socket.on('connect', () => socket.write('zPING\0'));
+    socket.on('data', (d) => (text += d.toString()));
+    socket.on('end', () => done(text.includes('PONG')));
+  });
+}
+
 const queue: string[] = [];
 let running = false;
 
@@ -89,6 +108,7 @@ async function work() {
         await storage.delete(node.storageKey);
         await db.update(nodes).set({ scanStatus: 'infected', scanResult: verdict.signature, storageKey: null }).where(eq(nodes.id, id));
         console.warn(`Virus scanner blocked "${node.name}" (${id}): ${verdict.signature}`);
+        await audit(null, 'scan_blocked', id, { signature: verdict.signature }, null);
       } else if (verdict.status === 'clean') {
         await db.update(nodes).set({ scanStatus: 'clean', scanResult: null }).where(eq(nodes.id, id));
       } else {

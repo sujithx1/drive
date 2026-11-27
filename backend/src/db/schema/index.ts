@@ -148,5 +148,22 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Who did what, when: views, downloads, prints, shares, changes, sign-ins, denied attempts. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorName: text('actor_name'),
+    action: text('action').notNull(),
+    targetId: uuid('target_id'),
+    targetName: text('target_name'),
+    details: jsonb('details'),
+    ip: text('ip'),
+  },
+  (t) => [index('audit_at_idx').on(t.at), index('audit_actor_idx').on(t.actorId, t.at), index('audit_target_idx').on(t.targetId, t.at), index('audit_action_idx').on(t.action, t.at)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Node = typeof nodes.$inferSelect;

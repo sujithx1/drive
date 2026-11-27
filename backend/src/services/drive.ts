@@ -358,7 +358,7 @@ export async function restoreNode(nodeId: string, user: User) {
 }
 
 /** Deletes items and their bytes for good. */
-async function purge(ids: string[]) {
+export async function purge(ids: string[]) {
   if (!ids.length) return 0;
   const keys = await pg<{ key: string }[]>`
     with recursive tree as (
