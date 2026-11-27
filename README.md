@@ -1,6 +1,6 @@
 # Drive
 
-A simple company drive: folders, uploads, preview, sharing, stars and trash. Sign-in is MDS (phone + OTP), same as hrms-v2.
+A company drive: folders, uploads, preview, sharing with access rules, trash, audit log, vault folders and a mapped drive. Sign-in is MDS (phone + OTP), same as hrms-v2.
 
 | Part | Folder | Port |
 |---|---|---|
@@ -9,12 +9,36 @@ A simple company drive: folders, uploads, preview, sharing, stars and trash. Sig
 
 ## What it does
 
-- **My drive.** Folders and files. Drag files onto the page or use **New**. Up to `MAX_UPLOAD_MB` per file (default 1 GB).
-- **Preview.** Images, PDF, video, audio and text files open in the browser. ← → step through files.
-- **Share.** Pick a person, choose **Can view** or **Can edit**. Sharing a folder shares everything inside it. Only the owner shares.
-- **Starred, Recent, Search.**
-- **Trash.** Trashing a folder trashes what is inside. The owner restores or deletes for good. Items go after `TRASH_DAYS` (30).
-- **People** (admins only). Who uses Drive, admin or user, access on or off. Add a phone to share with someone before their first sign-in.
+**Everyday**
+- **Home, My drive, Shared with me, Recent, Starred, Trash.** Recent is what you opened plus your own files that changed.
+- **List or grid** (image thumbnails), sort, **Filter** box, **Details** panel (type, owner, your access, location, dates, who has access).
+- **Select several** (tick boxes, Shift/Ctrl-click, Ctrl+A) to download, share, move or trash them together. Several items or a folder download as one **zip**.
+- **Search files and commands**: `/` or Ctrl K. Full keyboard use (arrows, Space, Enter, Delete, Shift+F10, Esc, `?` for the list).
+- **Copy link** to a file or folder; **Link to a web page**; **Help** page.
+- Phone: bottom tabs and a round **+** button.
+
+**Files**
+- Drag and drop files or whole folders (the folder tree is kept). Files over 32 MB go up in 8 MB pieces with retry and resume. Up to `MAX_UPLOAD_MB` (1.5 GB).
+- Viewer: images (zoom, drag), PDF (pages, zoom, Find), video and audio (jump anywhere), text.
+- **Virus scan** with ClamAV (optional): harmful files are blocked and their contents deleted.
+
+**Sharing and security**
+- Share with a person as **Can view** or **Can edit**; folders pass access down. **Transfer ownership**. **Request edit access**.
+- **Access rules**: what each role may do (edit, download, print, share, external links), organisation-wide or per folder/file, per role or per person. Built-in: owners everything except external links; editors edit; viewers view.
+- **Watermark** (name, contact, time, code) on previews when you may not download. **Print** only when allowed; blocked prints are recorded.
+- **Personal device** sign-in: view only, everything watermarked.
+- **External view links** for people outside the company: expiry, maximum opens, email list, revoke.
+- **Storage limits**: organisation default and per person.
+- **Vault folders**: files encrypted in the browser with a passphrase; the server keeps scrambled bytes only. A lost passphrase means lost files.
+
+**Admin**
+- **People** (access, admin, storage limit, mapped drive, person panel with devices and activity), **Files** (everything, and everyone's trash), **Access rules**, **External links**, **Audit log** (filters, CSV), **Storage** (pools), **API & webhooks**, **Health**.
+- **Profile & security** for everyone: name, theme (System/Light/Dark), devices signed in, mapped drive app passwords.
+
+**For other systems**
+- **API keys**: `Authorization: Bearer drv_…`, acting as the person who made the key.
+- **Webhooks**: signed JSON POSTs for uploads, downloads, changes, shares, link opens; retried with backoff.
+- **Mapped drive** (WebDAV at `<API address>/dav/`): Windows "Map network drive" or Mac "Connect to Server", phone number + app password. An admin turns it on per person.
 
 Anyone with an active MDS staff account gets in on their first sign-in; customer accounts cannot. Phones in `BOOTSTRAP_ADMIN_PHONES` become admin.
 
@@ -22,8 +46,9 @@ Anyone with an active MDS staff account gets in on their first sign-in; customer
 
 - **`S3_ENDPOINT` empty (default):** on the computer the API runs on, in `backend/data/files`. Nothing else to install.
 - **`S3_ENDPOINT` set:** in SeaweedFS (or any S3 service). See `backend/docker-container/seaweedfs`.
+- **More places:** admins add storage pools (another folder or S3) under Admin › Storage, pick the default, pin folders to a pool, and move files between pools.
 
-The database keeps only the file key. Back up the database together with `backend/data/files` (or the SeaweedFS data).
+The database keeps only file keys. Back up the database together with `backend/data/files` (and any pool folders or SeaweedFS data).
 
 ## Run it locally
 
@@ -62,14 +87,18 @@ Open http://localhost:4900 and sign in with MDS. Put your mobile number in `BOOT
 | `BOOTSTRAP_ADMIN_PHONES` | Phones that become admin on sign-in (comma separated) |
 | `LOCAL_STORAGE_DIR` | Where files go when `S3_ENDPOINT` is empty |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | SeaweedFS / S3. Empty endpoint = local folder |
-| `MAX_UPLOAD_MB` | Largest file per upload (1024) |
+| `MAX_UPLOAD_MB` | Largest file per upload (1536) |
+| `UPLOAD_TEMP_DIR` | Where pieces of big uploads wait (`./data/uploads`) |
+| `CLAMAV_HOST`, `CLAMAV_PORT`, `CLAMAV_MAX_MB` | Virus scanner. Empty host = no scanning |
 | `TRASH_DAYS` | Days before trash is deleted for good (30) |
+
+Everything else (access rules, storage limits, pools, API keys, webhooks) is set by admins in the app.
 
 Web app (`frontend/.env`): `VITE_API_URL`. Empty = this page's host on port 4800.
 
 ## Deploy
 
-The backend has the only compose file needed, `backend/docker-compose.yml`. It builds the API, runs migrations on start, and keeps local files in `backend/data/files`.
+The backend has the only compose file needed, `backend/docker-compose.yml`. It builds the API, runs migrations on start, and keeps `backend/data` (files and upload pieces).
 
 ```bash
 cd backend && docker compose up -d --build
@@ -81,28 +110,30 @@ The web app is static files. Build it and host `frontend/dist` anywhere (Nginx, 
 cd frontend && bun run build
 ```
 
-Need Postgres or SeaweedFS on the server too? Each has its own compose file, with the use case written at the top, in [`backend/docker-container/`](backend/docker-container/README.md).
+Put HTTPS in front of both (vault folders need it: browsers allow their encryption only on https or localhost). Need Postgres, SeaweedFS or ClamAV on the server too? Each has its own compose file, with the use case written at the top, in [`backend/docker-container/`](backend/docker-container/README.md).
 
 ## Code layout
 
 ```
 backend/
   src/
-    index.ts            server, routes wired here
-    config/env.ts       settings (zod)
-    auth/               MDS client, session cache, signed file links
-    middlewares/auth.ts who is calling
-    routes/             auth, drive, files, users
-    services/drive.ts   all drive rules (roles, trash, sharing)
-    storage/            local folder or S3 (Bun's built-in S3 client)
-    db/schema/          Drizzle tables
-  drizzle/              migrations (bun run db:generate after a schema change)
-  docker-compose.yml    deploy
-  docker-container/     optional Postgres and SeaweedFS
+    index.ts              server, routes wired here
+    config/env.ts         settings (zod)
+    auth/                 MDS client, session cache, signed file links
+    middlewares/auth.ts   who is calling (MDS session or API key), sign-in records
+    routes/               auth, drive, files, links, users, admin, me, webdav
+    services/drive.ts     drive rules (roles, trash, sharing, vaults)
+    services/policy.ts    access rules (abilities per role / person / folder)
+    services/…            audit, scan, chunked uploads, zip, quota, external links, pools, integrations
+    storage/              local folder or S3, and storage pools
+    db/schema/            Drizzle tables
+  drizzle/                migrations (bun run db:generate after a schema change)
+  docker-compose.yml      deploy
+  docker-container/       optional Postgres, SeaweedFS, ClamAV
 frontend/
   src/
-    api/                API client and calls
-    components/         shell, dialogs, preview, upload tray, ui
-    pages/              drive list, sign-in, callback, people
-    lib/                formatting, upload queue
+    api/                  API client and calls
+    components/           shell, file list, details, viewer, PDF viewer, dialogs, security, vault, admin
+    pages/                drive views, home, sign-in, admin pages, account, public link
+    lib/                  actions, uploads, vault crypto, theme, formatting
 ```
