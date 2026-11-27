@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Activity, Check, Clock, Database, MonitorSmartphone, Files, Webhook, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Activity, Check, Clock, FileSpreadsheet, FileText, Database, MonitorSmartphone, Files, Webhook, FolderPlus, FolderUp, ScrollText, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plus, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
@@ -135,6 +135,9 @@ function Shell({ where }: { where: Target }) {
     : where.vaultId
       ? [{ label: `Upload files to ${where.label} (encrypted)`, icon: <Upload size={15} />, onSelect: openUpload }]
       : [
+    { label: 'New document', icon: <FileText size={15} />, onSelect: () => actions.ask({ kind: 'doc', parentId: where.folderId, label: where.label }) },
+    { label: 'New spreadsheet', icon: <FileSpreadsheet size={15} />, onSelect: () => actions.ask({ kind: 'sheet', parentId: where.folderId, label: where.label }) },
+    'sep',
     { label: `New folder in ${where.label}`, icon: <FolderPlus size={15} />, onSelect: () => actions.ask({ kind: 'folder', parentId: where.folderId, label: where.label }) },
     { label: `Upload files to ${where.label}`, icon: <Upload size={15} />, onSelect: openUpload },
     { label: `Upload folder to ${where.label}`, icon: <FolderUp size={15} />, onSelect: openFolderUpload },
@@ -147,6 +150,24 @@ function Shell({ where }: { where: Target }) {
   };
 
   const inFolder = path.startsWith('/folder');
+  // Documents and spreadsheets use the whole window (their own top bar).
+  if (/^\/(doc|sheet)\//.test(path)) {
+    return (
+      <>
+        <div className="flex h-full">
+          <main className="min-w-0 flex-1">
+            <Outlet />
+          </main>
+          {actions.detailsId && (
+            <div className="fixed inset-0 z-30 bg-panel sm:static sm:z-auto">
+              <DetailsPanel key={actions.detailsId} id={actions.detailsId} />
+            </div>
+          )}
+        </div>
+        <AdminConfirmHost />
+      </>
+    );
+  }
   const nav = (small: boolean) => (
     <aside className={cx('flex h-full shrink-0 flex-col border-r border-line bg-bg py-4 transition-[width]', small ? 'w-16 items-center px-2' : 'w-60 px-3')}>
       <div className={cx('mb-5 flex items-center gap-2', small ? 'justify-center' : 'px-2')}>

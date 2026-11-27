@@ -20,6 +20,7 @@ import { AppError, fail, ok } from './utils/response';
 import { audit } from './services/audit';
 import { noteFailure } from './utils/failures';
 import { meRoutes } from './routes/me';
+import { contentRoutes } from './routes/contents';
 import { webdav } from './routes/webdav';
 
 export const app = new Hono();
@@ -54,6 +55,7 @@ signedIn.use('*', authMiddleware);
 signedIn.use('/admin/*', adminConfirmGate);
 signedIn.route('/', driveRoutes);
 signedIn.route('/', linkRoutes);
+signedIn.route('/', contentRoutes);
 signedIn.route('/', userRoutes);
 signedIn.route('/', adminRoutes);
 signedIn.route('/', meRoutes);

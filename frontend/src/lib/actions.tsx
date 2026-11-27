@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Copy, Download, ExternalLink, FileUp, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
+import { Copy, Download, ExternalLink, FileUp, Sheet, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { api, download, type Item, type Role, type User } from '../api/drive';
 import { ConfirmDialog, LinkDialog, MoveDialog, NameDialog, ShareDialog, errText, itemsLabel } from '../components/dialogs';
@@ -19,7 +19,7 @@ type Ask =
   | { kind: 'rename'; item: Item }
   | { kind: 'move' | 'share' | 'trash' | 'delete'; items: Item[] }
   | { kind: 'empty' }
-  | { kind: 'folder' | 'link'; parentId: string | null; label: string }
+  | { kind: 'folder' | 'link' | 'doc' | 'sheet'; parentId: string | null; label: string }
   | { kind: 'shortcuts' }
   | { kind: 'shareLink' | 'transfer' | 'rules' | 'request' | 'activity' | 'makeVault' | 'pool'; item: Item };
 
@@ -40,7 +40,8 @@ interface Actions {
 const Ctx = createContext<Actions | null>(null);
 export const useActions = () => useContext(Ctx)!;
 
-export const appLink = (item: Pick<Item, 'id' | 'type'>) => `${window.location.origin}/${item.type === 'folder' ? 'folder' : 'file'}/${item.id}`;
+export const appLink = (item: Pick<Item, 'id' | 'type'>) =>
+  `${window.location.origin}/${item.type === 'folder' ? 'folder' : item.type === 'doc' ? 'doc' : item.type === 'sheet' ? 'sheet' : 'file'}/${item.id}`;
 
 export function ActionsProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -87,6 +88,8 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<Actions>(() => {
     const open: Actions['open'] = (item, siblings) => {
       if (item.type === 'folder') return void navigate({ to: '/folder/$folderId', params: { folderId: item.id } });
+      if (item.type === 'doc') return void navigate({ to: '/doc/$docId', params: { docId: item.id } });
+      if (item.type === 'sheet') return void navigate({ to: '/sheet/$sheetId', params: { sheetId: item.id } });
       if (item.type === 'link') {
         // Opened right away (a pop-up after a wait would be blocked); the visit is recorded alongside.
         if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer');
@@ -97,6 +100,10 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       setPreview({ files, index: Math.max(0, files.findIndex((f) => f.id === item.id)) });
     };
     const dl: Actions['download'] = (items) => {
+      if (items.length === 1 && (items[0]!.type === 'doc' || items[0]!.type === 'sheet')) {
+        void import('../editors/exporters').then((m) => m.exportItem(items[0]!)).catch((e) => toast(errText(e), 'error'));
+        return;
+      }
       download(items).catch((e) => toast(errText(e), 'error'));
       if (items.length > 1 || items[0]?.type === 'folder') toast('Preparing the zip…');
     };
@@ -141,7 +148,35 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
       return [
         { label: item.type === 'link' ? 'Open link' : 'Open', icon: <ExternalLink size={15} />, onSelect: () => open(item) },
         ...(item.type !== 'link'
-          ? [{ label: item.type === 'folder' ? 'Download as zip' : 'Download', icon: <Download size={15} />, disabled: !caps.download, hint: policy, onSelect: () => dl([item]) }]
+          ? [
+              {
+                label: item.type === 'folder' ? 'Download as zip' : item.type === 'doc' ? 'Download as Word' : item.type === 'sheet' ? 'Download as Excel' : 'Download',
+                icon: <Download size={15} />,
+                disabled: !caps.download,
+                hint: policy,
+                onSelect: () => dl([item]),
+              },
+            ]
+          : []),
+        ...(item.type === 'file' && /\.(xlsx|xlsm|csv|tsv)$/i.test(item.name) && !item.vaultId
+          ? [
+              {
+                label: 'Open as spreadsheet',
+                icon: <Sheet size={15} />,
+                disabled: !caps.download,
+                hint: policy,
+                onSelect: () => {
+                  toast('Opening as a spreadsheet…');
+                  void import('../editors/exporters')
+                    .then((m) => m.openAsSpreadsheet(item))
+                    .then((sid) => {
+                      refresh();
+                      void navigate({ to: '/sheet/$sheetId', params: { sheetId: sid } });
+                    })
+                    .catch((e) => toast(errText(e), 'error'));
+                },
+              },
+            ]
           : []),
         { label: 'Details', icon: <Info size={15} />, onSelect: () => showDetails(item.id) },
         { label: 'Copy link', icon: <Copy size={15} />, onSelect: () => copyLink(item) },
@@ -211,6 +246,20 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
             await api.createFolder(name, a.parentId);
             refresh();
             toast('Folder created');
+          }}
+        />
+      )}
+      {(a?.kind === 'doc' || a?.kind === 'sheet') && (
+        <NameDialog
+          title={`New ${a.kind === 'doc' ? 'document' : 'spreadsheet'} in ${a.label}`}
+          initial={a.kind === 'doc' ? 'Untitled document' : 'Untitled spreadsheet'}
+          action="Create"
+          onClose={close}
+          onSave={async (name) => {
+            const node = a.kind === 'doc' ? await api.createDoc(name, a.parentId) : await api.createSheet(name, a.parentId);
+            refresh();
+            if (a.kind === 'doc') void navigate({ to: '/doc/$docId', params: { docId: node.id } });
+            else void navigate({ to: '/sheet/$sheetId', params: { sheetId: node.id } });
           }}
         />
       )}

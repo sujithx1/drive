@@ -17,6 +17,11 @@ A company drive: folders, uploads, preview, sharing with access rules, trash, au
 - **Copy link** to a file or folder; **Link to a web page**; **Help** page.
 - Phone: bottom tabs and a round **+** button.
 
+**Documents and spreadsheets**
+- **Documents** (like Google Docs): headings, bold/italic/underline/strike, lists, quotes, code, links, tables, images; autosave; saved versions you can look at and restore; print; download as Word (.doc) or web page.
+- **Spreadsheets** (like Google Sheets, on the open-source Univer grid): formulas, formatting, several sheets, freeze, sort, filter; autosave; saved versions; print; download as Excel (.xlsx) or CSV. Uploaded Excel/CSV files: **Open as spreadsheet**.
+- One person edits at a time in practice: people who have it open are shown, and a save based on an older version is refused with "someone else changed this – reload" instead of overwriting their work. Access rules (edit, download, print) apply as for files.
+
 **Files**
 - Drag and drop files or whole folders (the folder tree is kept). Files over 32 MB go up in 8 MB pieces with retry and resume. Up to `MAX_UPLOAD_MB` (1.5 GB).
 - Viewer: images (zoom, drag), PDF (pages, zoom, Find), video and audio (jump anywhere), text.
@@ -123,6 +128,7 @@ backend/
     middlewares/auth.ts   who is calling (MDS session or API key), sign-in records
     routes/               auth, drive, files, links, users, admin, me, webdav
     services/drive.ts     drive rules (roles, trash, sharing, vaults)
+    services/contents.ts  documents and spreadsheets (contents, versions, who is here)
     services/policy.ts    access rules (abilities per role / person / folder)
     services/…            audit, scan, chunked uploads, zip, quota, external links, pools, integrations
     storage/              local folder or S3, and storage pools
@@ -135,5 +141,6 @@ frontend/
     api/                  API client and calls
     components/           shell, file list, details, viewer, PDF viewer, dialogs, security, vault, admin
     pages/                drive views, home, sign-in, admin pages, account, public link
+    editors/              document editor (TipTap), spreadsheet editor (Univer), Excel/CSV conversion
     lib/                  actions, uploads, vault crypto, theme, formatting
 ```

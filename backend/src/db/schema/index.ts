@@ -28,7 +28,7 @@ export const nodes = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     ownerId: uuid('owner_id').notNull().references(() => users.id),
     parentId: uuid('parent_id').references((): AnyPgColumn => nodes.id, { onDelete: 'cascade' }),
-    /** 'folder' | 'file' | 'link' (a saved web address) */
+    /** 'folder' | 'file' | 'link' (a saved web address) | 'doc' (document) | 'sheet' (spreadsheet) */
     type: text('type').notNull(),
     name: text('name').notNull(),
     /** The web address of a 'link'. */
@@ -247,6 +247,32 @@ export const storagePools = pgTable('storage_pools', {
   config: jsonb('config').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The contents of documents and spreadsheets (JSON from the editor). version goes up by one on
+ * every save, so a save based on an older version is refused instead of overwriting someone.
+ */
+export const contents = pgTable('contents', {
+  nodeId: uuid('node_id').primaryKey().references(() => nodes.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),
+  version: integer('version').notNull().default(1),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Saved versions of documents and spreadsheets (File › Save version, and before each restore). */
+export const contentVersions = pgTable(
+  'content_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    nodeId: uuid('node_id').notNull().references(() => nodes.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    data: jsonb('data').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('content_versions_node_idx').on(t.nodeId, t.createdAt)],
+);
 
 export type User = typeof users.$inferSelect;
 export type Node = typeof nodes.$inferSelect;

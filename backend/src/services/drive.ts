@@ -185,7 +185,7 @@ export function cleanName(raw: string): string {
 }
 
 /** "Report.pdf" → "Report (1).pdf" when the name is taken in that folder. */
-async function freeName(name: string, parentId: string | null, ownerId: string, skipId?: string): Promise<string> {
+export async function freeName(name: string, parentId: string | null, ownerId: string, skipId?: string): Promise<string> {
   const taken = new Set(
     (
       await pg<{ name: string }[]>`select lower(name) as name from nodes
@@ -202,11 +202,11 @@ async function freeName(name: string, parentId: string | null, ownerId: string, 
 }
 
 /** Where a new item goes: a folder the user may add to, or their own My drive (null). */
-async function targetFolder(parentId: string | null | undefined, user: User, what: 'file' | 'folder' | 'link' = 'file'): Promise<string | null> {
+export async function targetFolder(parentId: string | null | undefined, user: User, what: 'file' | 'folder' | 'link' | 'doc' = 'file'): Promise<string | null> {
   if (!parentId) return null;
   const { node } = await requireNode(parentId, user, ROLE.editor);
   if (node.type !== 'folder') throw badRequest('You can only add items to a folder');
-  if (node.vaultId && what !== 'file') throw badRequest('A vault folder holds uploaded files only');
+  if (node.vaultId && what !== 'file') throw badRequest('A vault folder holds uploaded files only (no folders, links, documents or spreadsheets)');
   return node.id;
 }
 

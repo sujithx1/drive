@@ -1,4 +1,6 @@
 import { Outlet, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { Suspense, lazy } from 'react';
+import { Spinner } from './components/ui';
 import { getSession } from './api/client';
 import { AppShell } from './components/AppShell';
 import { Admin } from './pages/Admin';
@@ -85,6 +87,39 @@ const searchRoute = createRoute({
   },
 });
 
+// The editors are large: loaded only when someone opens a document or spreadsheet.
+const DocEditor = lazy(() => import('./editors/DocEditor').then((m) => ({ default: m.DocEditor })));
+const SheetEditor = lazy(() => import('./editors/SheetEditor').then((m) => ({ default: m.SheetEditor })));
+const Loading = () => (
+  <div className="flex h-full items-center justify-center">
+    <Spinner />
+  </div>
+);
+const docRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/doc/$docId',
+  component: function Doc() {
+    const { docId } = docRoute.useParams();
+    return (
+      <Suspense fallback={<Loading />}>
+        <DocEditor key={docId} id={docId} />
+      </Suspense>
+    );
+  },
+});
+const sheetRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/sheet/$sheetId',
+  component: function SheetPage() {
+    const { sheetId } = sheetRoute.useParams();
+    return (
+      <Suspense fallback={<Loading />}>
+        <SheetEditor key={sheetId} id={sheetId} />
+      </Suspense>
+    );
+  },
+});
+
 const helpRoute = createRoute({ getParentRoute: () => appRoute, path: '/help', component: Help });
 const adminRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin', component: Admin });
 const adminRulesRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/rules', component: AdminRules });
@@ -116,7 +151,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
   publicLinkRoute,
-  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, integrationsRoute, storageRoute, sessionsRoute]),
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, integrationsRoute, storageRoute, sessionsRoute, docRoute, sheetRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

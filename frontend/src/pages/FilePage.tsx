@@ -16,6 +16,10 @@ export function FilePage({ fileId }: { fileId: string }) {
     );
   }
   const d = details.data;
+  if (d?.item.type === 'doc' || d?.item.type === 'sheet') {
+    void navigate(d.item.type === 'doc' ? { to: '/doc/$docId', params: { docId: d.item.id } } : { to: '/sheet/$sheetId', params: { sheetId: d.item.id } });
+    return null;
+  }
   if (!d || d.item.type !== 'file') {
     return (
       <div className="py-20 text-center">

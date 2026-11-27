@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Clock, CornerDownLeft, FolderPlus, HardDrive, HelpCircle, Home, Link2, Search, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Clock, CornerDownLeft, FileSpreadsheet, FileText, FolderPlus, HardDrive, HelpCircle, Home, Link2, Search, Star, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, type Item, type User } from '../api/drive';
 import { useActions } from '../lib/actions';
@@ -78,6 +78,8 @@ export function CommandBox() {
       { key: 'recent', icon: <Clock size={15} />, label: 'Go to Recent', run: () => navigate({ to: '/recent' }) },
       { key: 'starred', icon: <Star size={15} />, label: 'Go to Starred', run: () => navigate({ to: '/starred' }) },
       { key: 'trash', icon: <Trash2 size={15} />, label: 'Go to Trash', run: () => navigate({ to: '/trash' }) },
+      { key: 'doc', icon: <FileText size={15} />, label: 'New document', hint: `in ${where.label}`, run: () => actions.ask({ kind: 'doc', parentId: where.folderId, label: where.label }) },
+      { key: 'sheet', icon: <FileSpreadsheet size={15} />, label: 'New spreadsheet', hint: `in ${where.label}`, run: () => actions.ask({ kind: 'sheet', parentId: where.folderId, label: where.label }) },
       { key: 'folder', icon: <FolderPlus size={15} />, label: 'New folder', hint: `in ${where.label}`, run: () => actions.ask({ kind: 'folder', parentId: where.folderId, label: where.label }) },
       { key: 'upload', icon: <Upload size={15} />, label: 'Upload files', hint: `to ${where.label}`, run: openUpload },
       { key: 'link', icon: <Link2 size={15} />, label: 'Link to a web page', hint: `in ${where.label}`, run: () => actions.ask({ kind: 'link', parentId: where.folderId, label: where.label }) },

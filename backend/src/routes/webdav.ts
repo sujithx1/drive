@@ -63,7 +63,7 @@ async function signedIn(c: Context): Promise<User | null> {
 
 /** Items shown in a collection (no vault files, no web links, no trash). */
 async function children(where: Where, user: User): Promise<Node[]> {
-  const visible = pg`n.trashed_at is null and n.vault_id is null and n.type <> 'link'`;
+  const visible = pg`n.trashed_at is null and n.vault_id is null and n.type in ('folder', 'file')`;
   if (where.kind === 'my') return pg<Node[]>`select n.* from nodes n where n.parent_id is null and n.owner_id = ${user.id} and ${visible} order by lower(n.name)`.then(camel);
   if (where.kind === 'shared')
     return pg<Node[]>`select n.* from nodes n where n.owner_id <> ${user.id} and ${visible}

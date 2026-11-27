@@ -53,7 +53,7 @@ export interface ExternalLink {
 
 export interface Item {
   id: string;
-  type: 'folder' | 'file' | 'link';
+  type: 'folder' | 'file' | 'link' | 'doc' | 'sheet';
   name: string;
   /** Saved web address (links only). */
   url: string | null;
@@ -203,6 +203,17 @@ export const api = {
   adminPurge: (b: { ownerId?: string; olderThanDays?: number }) => http.post<{ deleted: number }>('/admin/trash/purge', b),
   health: () => http.get<Health>('/admin/health'),
 
+  createDoc: (name: string, parentId: string | null) => http.post<Item>('/drive/docs', { name, parentId }),
+  createSheet: (name: string, parentId: string | null, data?: unknown) => http.post<Item>('/drive/sheets', { name, parentId, data }),
+  content: <T = unknown>(id: string) =>
+    http.get<{ item: Item; role: Role; caps: Caps; root: View; path: { id: string; name: string }[]; data: T; version: number; savedAt: string; savedBy: string | null }>(`/drive/contents/${id}`),
+  saveContent: (id: string, data: unknown, baseVersion: number) => http.put<{ version: number; savedAt: string }>(`/drive/contents/${id}`, { data, baseVersion }),
+  versions: (id: string) => http.get<{ id: string; name: string; createdAt: string; createdByName: string | null }[]>(`/drive/contents/${id}/versions`),
+  saveVersion: (id: string, name?: string) => http.post<{ id: string; name: string }>(`/drive/contents/${id}/versions`, { name }),
+  versionData: <T = unknown>(id: string, vid: string) => http.get<{ id: string; name: string; data: T }>(`/drive/contents/${id}/versions/${vid}`),
+  restoreVersion: (id: string, vid: string) => http.post<{ version: number; name: string }>(`/drive/contents/${id}/versions/${vid}/restore`),
+  presence: (id: string, editing: boolean) => http.post<{ userId: string; name: string; editing: boolean }[]>(`/drive/contents/${id}/presence`, { editing }),
+  leave: (id: string) => http.del(`/drive/contents/${id}/presence`),
   adminVerify: () => http.post<{ verified: boolean; minutes: number }>('/admin/verify'),
   mdsDirectory: (search: string, page: number) =>
     http.get<{

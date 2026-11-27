@@ -16,6 +16,8 @@ const kinds: { test: RegExp; icon: LucideIcon; color: string }[] = [
 export function FileIcon({ item, size = 18 }: { item: Pick<Item, 'type' | 'mimeType'> & { vaultId?: string | null }; size?: number }) {
   if (item.type === 'folder' && item.vaultId) return <FolderLock size={size} className="shrink-0" fill="#d9b25a" stroke="#8a6a22" strokeWidth={1.5} />;
   if (item.type === 'folder') return <Folder size={size} className="shrink-0" fill="#d9b25a" stroke="#b08a35" strokeWidth={1.5} />;
+  if (item.type === 'doc') return <FileText size={size} className="shrink-0" fill="#dce7f7" style={{ color: '#2f5fa7' }} strokeWidth={1.75} />;
+  if (item.type === 'sheet') return <FileSpreadsheet size={size} className="shrink-0" fill="#dcefe2" style={{ color: '#23794a' }} strokeWidth={1.75} />;
   if (item.type === 'link') return <Link2 size={size} className="shrink-0" style={{ color: '#3567b0' }} strokeWidth={1.75} />;
   const k = kinds.find((k) => k.test.test(item.mimeType ?? ''));
   const Icon = k?.icon ?? File;

@@ -44,7 +44,7 @@ export const AUDIT_GROUPS: Record<string, string[]> = {
   'Blocked prints': ['print_blocked'],
   Denied: ['denied'],
   Shares: ['share', 'unshare', 'link_create', 'link_revoke', 'transfer'],
-  Changes: ['upload', 'folder_create', 'link_save', 'rename', 'move', 'trash', 'restore', 'delete'],
+  Changes: ['upload', 'folder_create', 'link_save', 'doc_create', 'version_save', 'version_restore', 'rename', 'move', 'trash', 'restore', 'delete'],
   'Policy changes': ['policy_change', 'settings_change'],
   'External link opens': ['link_open'],
   'Sign-ins': ['sign_in', 'sign_out', 'session_revoke'],

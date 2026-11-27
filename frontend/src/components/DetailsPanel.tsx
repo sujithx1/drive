@@ -17,7 +17,7 @@ const scanText: Record<string, string> = {
 };
 
 const typeName = (type: string, mime: string | null) =>
-  type === 'folder' ? 'Folder' : type === 'link' ? 'Web link' : mime ? mime.replace(/^application\//, '').replace(/^(\w+)\/(.+)$/, (_, a: string, b: string) => `${b.toUpperCase()} ${a}`) : 'File';
+  type === 'folder' ? 'Folder' : type === 'link' ? 'Web link' : type === 'doc' ? 'Document' : type === 'sheet' ? 'Spreadsheet' : mime ? mime.replace(/^application\//, '').replace(/^(\w+)\/(.+)$/, (_, a: string, b: string) => `${b.toUpperCase()} ${a}`) : 'File';
 
 /** The "i" panel: everything about one item. */
 export function DetailsPanel({ id }: { id: string }) {
