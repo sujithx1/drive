@@ -24,6 +24,8 @@ export interface Item {
   type: 'folder' | 'file' | 'link';
   name: string;
   url: string | null;
+  /** Folder colour name, or null. */
+  color?: string | null;
   mimeType: string | null;
   size: number;
   parentId: string | null;
@@ -43,7 +45,7 @@ export interface Item {
 }
 
 const cols = (me: string) => pg`
-  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.scan_status as "scanStatus", n.vault_id as "vaultId", n.size::float8 as size, n.parent_id as "parentId",
+  n.id, n.type, n.name, n.url, n.mime_type as "mimeType", n.scan_status as "scanStatus", n.vault_id as "vaultId", n.color, n.size::float8 as size, n.parent_id as "parentId",
   n.created_at as "createdAt", n.updated_at as "updatedAt", n.trashed_at as "trashedAt",
   n.owner_id as "ownerId", u.name as "ownerName",
   exists(select 1 from stars s where s.node_id = n.id and s.user_id = ${me}) as starred,
@@ -339,6 +341,16 @@ export async function renameNode(nodeId: string, name: string, user: User) {
   const { node } = await requireNode(nodeId, user, ROLE.editor);
   const free = await freeName(cleanName(name), node.parentId, node.ownerId, node.id);
   const [row] = await db.update(nodes).set({ name: free, updatedAt: new Date() }).where(eq(nodes.id, nodeId)).returning();
+  return row!;
+}
+
+/** Folder colours people can pick (names, so the app decides the exact shade per theme). */
+export const FOLDER_COLORS = ['grey', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const;
+
+export async function setColor(nodeId: string, color: string | null, user: User) {
+  const { node } = await requireNode(nodeId, user, ROLE.editor);
+  if (node.type !== 'folder') throw badRequest('Only folders have a colour');
+  const [row] = await db.update(nodes).set({ color }).where(eq(nodes.id, nodeId)).returning();
   return row!;
 }
 

@@ -192,3 +192,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 export { cx };
+
+/** The Drive mark: a folder on a rounded tile in the accent colour (follows the colour setting). */
+export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden className={cn('shrink-0', className)}>
+      <rect width="32" height="32" rx="8" fill="var(--primary)" />
+      <path d="M8 11.5A2.5 2.5 0 0 1 10.5 9h4l2 2.5h5A2.5 2.5 0 0 1 24 14v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 8 20.5z" fill="var(--primary-foreground)" />
+    </svg>
+  );
+}

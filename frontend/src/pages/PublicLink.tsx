@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from '../api/drive';
 import { FileIcon } from '../components/FileIcon';
 import { Watermark } from '../components/security';
-import { Button, Input, Spinner, Stamp } from '../components/ui';
+import { Button, Input, LogoMark, Spinner, Stamp } from '../components/ui';
 import { bytes, fullDate, previewKind } from '../lib/format';
 
 const PdfViewer = lazy(() => import('../components/PdfViewer').then((m) => ({ default: m.PdfViewer })));
@@ -28,7 +28,7 @@ export function PublicLink({ token }: { token: string }) {
   return (
     <div className="flex h-full flex-col bg-[#111110] text-white">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/10 px-4">
-        <img src="/favicon.svg" alt="" className="size-6" />
+        <LogoMark size={24} />
         {d ? (
           <>
             <FileIcon item={{ type: 'file', mimeType: d.mimeType }} />

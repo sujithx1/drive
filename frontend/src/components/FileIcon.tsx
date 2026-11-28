@@ -3,7 +3,22 @@ import type { Item } from '../api/drive';
 import { cn } from '@/lib/utils';
 
 type Kind = { icon: LucideIcon; color: string; filled?: boolean };
-type IconItem = Pick<Item, 'type' | 'mimeType'> & { vaultId?: string | null };
+type IconItem = Pick<Item, 'type' | 'mimeType'> & { vaultId?: string | null; color?: string | null };
+
+/** Folder colours people can pick (names match the backend's FOLDER_COLORS); null = amber default. */
+export const FOLDER_COLORS: { id: string; label: string; hex: string }[] = [
+  { id: 'grey', label: 'Grey', hex: '#5f6368' },
+  { id: 'red', label: 'Red', hex: '#d93025' },
+  { id: 'orange', label: 'Orange', hex: '#e8710a' },
+  { id: 'yellow', label: 'Yellow', hex: '#f9ab00' },
+  { id: 'green', label: 'Green', hex: '#188038' },
+  { id: 'teal', label: 'Teal', hex: '#12a4af' },
+  { id: 'blue', label: 'Blue', hex: '#1a73e8' },
+  { id: 'purple', label: 'Purple', hex: '#9334e6' },
+  { id: 'pink', label: 'Pink', hex: '#e52592' },
+];
+export const DEFAULT_FOLDER = '#f0a63a';
+const folderHex = (c?: string | null) => FOLDER_COLORS.find((f) => f.id === c)?.hex ?? DEFAULT_FOLDER;
 
 /** One colour per kind of file, so a list is easy to scan. */
 const byMime: { test: RegExp; kind: Kind }[] = [
@@ -51,7 +66,7 @@ function glyphOf(item: IconItem): Glyph {
 export function FileIcon({ item, size = 20 }: { item: IconItem; size?: number }) {
   if (item.type === 'folder') {
     const Icon = item.vaultId ? FolderLock : Folder;
-    return <Icon size={size} className="shrink-0 text-[#f0a63a]" fill="currentColor" stroke="currentColor" strokeWidth={1.5} />;
+    return <Icon size={size} className="shrink-0" style={{ color: folderHex(item.color) }} fill="currentColor" stroke="currentColor" strokeWidth={1.5} />;
   }
   const g = glyphOf(item);
   const box = Math.round(size * 0.84);

@@ -39,7 +39,7 @@ import {
   SidebarRail,
   useSidebar,
 } from './shadcn/sidebar';
-import { Button, IconButton, Menu, Spinner, cx, type MenuItem } from './ui';
+import { Button, IconButton, LogoMark, Menu, Spinner, cx, type MenuItem } from './ui';
 
 /** Where "New" puts things: the folder on screen (if the person may add to it), else My drive. */
 export interface Target {
@@ -254,7 +254,7 @@ function TopBar({ user, onHelp }: { user: { name: string; role: string }; onHelp
           <MenuIcon size={22} />
         </button>
         <Link to="/" className="hidden items-center gap-2 rounded-full py-1 pr-3 pl-1 md:flex">
-          <img src="/favicon.svg" alt="" className="size-10" />
+          <LogoMark size={40} />
           <span className="font-display text-[22px] text-foreground/85">Drive</span>
         </Link>
       </div>

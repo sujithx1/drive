@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Copy, Download, ExternalLink, FileUp, Sheet, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
+import { Copy, Download, ExternalLink, FileUp, Sheet, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Palette, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { api, download, type Item, type Role, type User } from '../api/drive';
 import { ConfirmDialog, LinkDialog, MoveDialog, NameDialog, ShareDialog, errText, itemsLabel } from '../components/dialogs';
@@ -8,6 +8,7 @@ import { Preview } from '../components/Preview';
 import { ShortcutsDialog } from '../components/Shortcuts';
 import { RequestAccessDialog, RulesDialog, ShareLinkDialog, TransferDialog } from '../components/security';
 import { ActivityDialog, PoolDialog } from '../components/admin';
+import { FolderColorDialog } from '../components/folder-color';
 import { MakeVaultDialog, replaceVaultFile } from '../components/vault';
 import { useToast, type MenuItem } from '../components/ui';
 
@@ -16,7 +17,7 @@ import { useToast, type MenuItem } from '../components/ui';
  * box and the viewer all call these, so they behave the same everywhere.
  */
 type Ask =
-  | { kind: 'rename'; item: Item }
+  | { kind: 'rename' | 'color'; item: Item }
   | { kind: 'move' | 'share' | 'trash' | 'delete'; items: Item[] }
   | { kind: 'empty' }
   | { kind: 'folder' | 'link' | 'doc' | 'sheet'; parentId: string | null; label: string }
@@ -185,6 +186,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
         ...(viewable && caps.link ? [{ label: 'Share link…', icon: <LinkIcon size={15} />, onSelect: () => setAsking({ kind: 'shareLink', item }) }] : []),
         { label: item.starred ? 'Remove star' : 'Add star', icon: item.starred ? <StarOff size={15} /> : <Star size={15} />, onSelect: () => star([item], !item.starred) },
         { label: 'Rename', icon: <Pencil size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'rename', item }) },
+        ...(item.type === 'folder' ? [{ label: 'Change colour…', icon: <Palette size={15} />, disabled: !caps.edit, hint: policy, onSelect: () => setAsking({ kind: 'color', item }) }] : []),
         {
           label: 'Move to…',
           icon: <FolderInput size={15} />,
@@ -274,6 +276,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
           }}
         />
       )}
+      {a?.kind === 'color' && <FolderColorDialog item={a.item} onClose={close} onDone={refresh} />}
       {a?.kind === 'move' && <MoveDialog items={a.items} onClose={close} />}
       {a?.kind === 'share' && <ShareDialog items={a.items} onClose={close} />}
       {a?.kind === 'trash' && (

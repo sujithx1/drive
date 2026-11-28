@@ -44,6 +44,8 @@ export const nodes = pgTable(
     poolId: text('pool_id'),
     /** The vault folder this item belongs to (the vault folder itself, or a file inside it). */
     vaultId: uuid('vault_id'),
+    /** Folder colour picked by people (a name from a fixed palette), null = default. */
+    color: text('color'),
     trashedAt: timestamp('trashed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

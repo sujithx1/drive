@@ -70,6 +70,8 @@ export interface Item {
   caps?: Caps;
   /** Recent only: when you last opened it. */
   openedAt?: string | null;
+  /** Folder colour name (see FOLDER_COLORS in FileIcon), null = default. */
+  color?: string | null;
   mimeType: string | null;
   size: number;
   parentId: string | null;
@@ -169,6 +171,7 @@ export const api = {
     http.get<Listing>(where.folder ? `/drive/list?folder=${where.folder}` : `/drive/list?view=${where.view ?? 'my'}`),
   search: (q: string) => http.get<Item[]>(`/drive/search?q=${encodeURIComponent(q)}`),
   usage: () => http.get<{ used: number; files: number; inTrash: number; storage: 'local' | 's3'; quota: number | null }>('/drive/usage'),
+  setColor: (id: string, color: string | null) => http.patch<Item>(`/drive/nodes/${id}`, { color }),
 
   createFolder: (name: string, parentId: string | null) => http.post<Item>('/drive/folders', { name, parentId }),
   createLink: (name: string, url: string, parentId: string | null) => http.post<Item>('/drive/links', { name, url, parentId }),

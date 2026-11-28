@@ -6,7 +6,7 @@ import { api } from '../api/drive';
 import { FileIcon } from '../components/FileIcon';
 import { Checkbox } from '../components/shadcn/checkbox';
 import { Label } from '../components/shadcn/label';
-import { Button, Spinner, Stamp } from '../components/ui';
+import { Button, LogoMark, Spinner, Stamp } from '../components/ui';
 
 export const CALLBACK_PATH = '/auth/callback';
 
@@ -43,7 +43,7 @@ export function SignIn() {
     <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col p-6 sm:p-10">
         <div className="flex items-center gap-2.5">
-          <img src="/favicon.svg" alt="" className="size-9" />
+          <LogoMark size={36} />
           <div className="grid leading-tight">
             <span className="text-[16px] font-semibold">Drive</span>
             <span className="text-[12px] text-muted-foreground">MDS company files</span>

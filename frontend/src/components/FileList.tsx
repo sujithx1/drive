@@ -19,15 +19,19 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { Item, Role, User } from "../api/drive";
 import { bytes, fullDate, when } from "../lib/format";
 import { useActions } from "../lib/actions";
+import { canDrop, dragSource, droppedIds, moveItems } from "../lib/dragmove";
 import { FileIcon } from "./FileIcon";
 import { Avatar } from "./dialogs";
-import { IconButton, Menu, cx } from "./ui";
+import { IconButton, Menu, cx, useToast } from "./ui";
+import { createPortal } from "react-dom";
+import { useSelectionSlot } from "./selection-slot";
 
 export type Sort = { by: "name" | "updatedAt" | "size"; dir: 1 | -1 };
 export type Layout = "list" | "grid";
@@ -74,6 +78,9 @@ export function FileList({
   showOpened,
 }: Props) {
   const actions = useActions();
+  const toast = useToast();
+  const slot = useSelectionSlot();
+  const setSlotActive = slot?.setActive;
   const meId = useQueryClient().getQueryData<User>(["me"])?.id;
   const [sort, setSort] = useState<Sort>(readSort);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -164,6 +171,33 @@ export function FileList({
     setSelected(new Set([items[i]!.id]));
     setAnchor(i);
   };
+  // Drag items onto a folder to move them there (the selection, if the dragged item is in it).
+  const [dropId, setDropId] = useState<string | null>(null);
+  const dnd = (item: Item) => ({
+    ...(!trash && (!item.caps || item.caps.edit) ? dragSource(() => (selected.has(item.id) ? [...selected] : [item.id])) : {}),
+    ...(item.type === "folder" && !trash
+      ? {
+          onDragOver: (e: DragEvent<HTMLElement>) => {
+            if (!canDrop(e, item.id)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = "move";
+            if (dropId !== item.id) setDropId(item.id);
+          },
+          onDragLeave: (e: DragEvent<HTMLElement>) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropId((d) => (d === item.id ? null : d));
+          },
+          onDrop: (e: DragEvent<HTMLElement>) => {
+            if (!canDrop(e, item.id)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDropId(null);
+            setSelected(new Set());
+            void moveItems(droppedIds(e), item.id, item.name, { refresh: actions.refresh, toast });
+          },
+        }
+      : {}),
+  });
   const onRowDoubleClick = (e: ReactMouseEvent, i: number) => {
     if (e.shiftKey || e.metaKey || e.ctrlKey || coarse()) return;
     open(items[i]!);
@@ -244,8 +278,12 @@ export function FileList({
     }
   };
 
+  // Tell the page's slot whether the bar is showing (so it hides the chips), and clear on unmount.
+  const anySelected = chosen.length > 0;
+  useEffect(() => setSlotActive?.(anySelected), [setSlotActive, anySelected]);
+  useEffect(() => () => setSlotActive?.(false), [setSlotActive]);
   const bar = chosen.length > 0 && (
-    <div className="sticky top-0 z-10 flex h-12 items-center bg-card">
+    <div className={slot?.target ? "flex min-w-0 flex-1" : "sticky top-0 z-10 flex h-12 items-center bg-card"}>
       <div className="flex h-10 min-w-0 flex-1 items-center gap-0.5 rounded-full bg-muted pr-2 pl-1">
         <IconButton
           label="Clear selection"
@@ -352,7 +390,7 @@ export function FileList({
       className="flex flex-col outline-none"
       aria-label="Files"
     >
-      {bar}
+      {slot?.target ? bar && createPortal(bar, slot.target) : bar}
       {layout === "list" ? (
         <div role="table">
           <div
@@ -404,8 +442,10 @@ export function FileList({
                   onClick={(e) => onRowClick(e, i)}
                   onDoubleClick={(e) => onRowDoubleClick(e, i)}
                   onContextMenu={(e) => menuFromEvent(e, item)}
+                  {...dnd(item)}
                   className={cx(
                     listCols,
+                    dropId === item.id && "bg-primary-soft ring-2 ring-primary",
                     "group h-12 rounded-xl pr-2 pl-4 select-none max-sm:h-16",
                     on
                       ? "bg-primary-soft text-primary-soft-foreground"
@@ -550,7 +590,9 @@ export function FileList({
                   onClick={(e) => onRowClick(e, i)}
                   onDoubleClick={(e) => onRowDoubleClick(e, i)}
                   onContextMenu={(e) => menuFromEvent(e, item)}
+                  {...dnd(item)}
                   className={cx(
+                    dropId === item.id && "ring-2 ring-primary",
                     "group relative flex flex-col rounded-2xl select-none transition-colors",
                     item.type === "folder" ? "self-start" : "px-1 pb-1",
                     on

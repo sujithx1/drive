@@ -128,7 +128,11 @@ driveRoutes.put('/drive/upload', async (c) => {
   return ok(c, node, 201);
 });
 
-const patchBody = z.object({ name: z.string().min(1).max(200).optional(), parentId: z.string().uuid().nullable().optional() });
+const patchBody = z.object({
+  name: z.string().min(1).max(200).optional(),
+  parentId: z.string().uuid().nullable().optional(),
+  color: z.enum(drive.FOLDER_COLORS).nullable().optional(),
+});
 driveRoutes.patch('/drive/nodes/:id', async (c) => {
   const b = await parseBody(c, patchBody);
   const id = c.req.param('id');
@@ -141,6 +145,10 @@ driveRoutes.patch('/drive/nodes/:id', async (c) => {
   if (b.name !== undefined) {
     node = await drive.renameNode(id, b.name, user);
     await audit(c, 'rename', id, { name: node.name });
+  }
+  if (b.color !== undefined) {
+    node = await drive.setColor(id, b.color, user);
+    await audit(c, 'settings_change', id, { color: b.color });
   }
   if (!node) throw badRequest('Nothing to change');
   return ok(c, node);
