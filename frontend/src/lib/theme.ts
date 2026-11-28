@@ -69,3 +69,26 @@ export function setAccent(a: Accent) {
   }
   applyAccent(a);
 }
+
+/** The optional glass effect (see index.css), remembered in this browser. Off unless turned on. */
+export const getGlass = (): boolean => {
+  try {
+    return localStorage.getItem('drive:glass') === 'on';
+  } catch {
+    return false;
+  }
+};
+
+export function applyGlass(on: boolean = getGlass()) {
+  document.documentElement.toggleAttribute('data-glass', on);
+}
+
+export function setGlass(on: boolean) {
+  try {
+    if (on) localStorage.setItem('drive:glass', 'on');
+    else localStorage.removeItem('drive:glass');
+  } catch {
+    /* ignore */
+  }
+  applyGlass(on);
+}

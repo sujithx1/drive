@@ -406,7 +406,7 @@ export function FileList({
                   onContextMenu={(e) => menuFromEvent(e, item)}
                   className={cx(
                     listCols,
-                    "group h-12 border-b pr-2 pl-4 select-none max-sm:h-16",
+                    "group h-12 rounded-xl pr-2 pl-4 select-none max-sm:h-16",
                     on
                       ? "bg-primary-soft text-primary-soft-foreground"
                       : "hover:bg-accent",
@@ -551,7 +551,7 @@ export function FileList({
                   onDoubleClick={(e) => onRowDoubleClick(e, i)}
                   onContextMenu={(e) => menuFromEvent(e, item)}
                   className={cx(
-                    "group relative flex flex-col rounded-xl select-none transition-colors",
+                    "group relative flex flex-col rounded-2xl select-none transition-colors",
                     item.type === "folder" ? "self-start" : "px-1 pb-1",
                     on
                       ? "bg-primary-soft text-primary-soft-foreground"
@@ -583,7 +583,7 @@ export function FileList({
                     </IconButton>
                   </div>
                   {item.type !== "folder" && (
-                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-card">
+                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-card">
                       {item.previewUrl ? (
                         <img
                           src={item.previewUrl}

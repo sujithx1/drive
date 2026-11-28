@@ -6,7 +6,7 @@ import { clearSession } from '../api/client';
 import { api } from '../api/drive';
 import { ActionsProvider, useActions } from '../lib/actions';
 import { bytes } from '../lib/format';
-import { ACCENTS, getAccent, getTheme, setAccent, setTheme, type Accent, type Theme } from '../lib/theme';
+import { ACCENTS, getAccent, getGlass, getTheme, setAccent, setGlass, setTheme, type Accent, type Theme } from '../lib/theme';
 import { addFolderUploads, addUploads, setUploadDoneHandler } from '../lib/uploads';
 import { CommandBox } from './CommandBox';
 import { DetailsPanel } from './DetailsPanel';
@@ -15,6 +15,7 @@ import { UploadTray } from './UploadTray';
 import { AdminConfirmHost } from './people-admin';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -210,7 +211,7 @@ function Shell({ where }: { where: Target }) {
               <Outlet />
             </div>
             {actions.detailsId && (
-              <div className="fixed inset-0 z-30 bg-popover sm:static sm:z-auto sm:border-l sm:bg-card">
+              <div className="fixed inset-0 z-30 bg-popover backdrop-blur-xl sm:static sm:z-auto sm:border-l sm:bg-card">
                 <DetailsPanel key={actions.detailsId} id={actions.detailsId} />
               </div>
             )}
@@ -303,12 +304,12 @@ function AppSidebar({ user, path, onNew }: { user: { name: string; role: string;
 
   return (
     <Sidebar collapsible="offcanvas" className="md:top-16 md:h-[calc(100svh-4rem)] group-data-[side=left]:border-r-0">
-      <SidebarHeader className="px-2 pt-1 pb-3">
+      <SidebarHeader className="pt-1 pr-4 pb-4 pl-2">
         <button
           onClick={onNew}
-          className="flex h-14 w-fit items-center gap-3 rounded-2xl bg-card pr-6 pl-4 font-display text-[14px] font-medium text-foreground shadow-elev1 transition-[box-shadow,background-color] hover:bg-muted hover:shadow-pop"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-display text-[14px] font-semibold text-primary-foreground shadow-elev1 transition-shadow hover:shadow-pop"
         >
-          <Plus size={24} strokeWidth={1.75} />
+          <Plus size={20} strokeWidth={2.25} />
           New
         </button>
       </SidebarHeader>
@@ -346,7 +347,7 @@ function NavItems({ items, isActive }: { items: readonly { to: string; label: st
           <SidebarMenuButton
             asChild
             isActive={isActive(to)}
-            className="h-8 gap-4 rounded-full pr-3 pl-4 font-display text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent data-[active=true]:bg-primary-soft data-[active=true]:font-semibold data-[active=true]:text-primary-soft-foreground data-[active=true]:hover:bg-primary-soft [&>svg]:size-5 [&>svg]:text-muted-foreground data-[active=true]:[&>svg]:text-primary-soft-foreground"
+            className="h-9 gap-3.5 rounded-xl pr-3 pl-3.5 font-display text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent data-[active=true]:bg-primary-soft data-[active=true]:font-semibold data-[active=true]:text-primary-soft-foreground data-[active=true]:hover:bg-primary-soft [&>svg]:size-5 [&>svg]:text-muted-foreground data-[active=true]:[&>svg]:text-primary-soft-foreground"
           >
             <Link to={to}>
               <Icon size={20} strokeWidth={1.75} />
@@ -366,8 +367,8 @@ function StorageMeter() {
   const { used, quota, files, inTrash } = usage.data;
   const share = quota ? Math.min(1, used / quota) : null;
   return (
-    <div className="pl-4" title={`${files} files${inTrash > 0 ? ` · ${bytes(inTrash)} in trash` : ''}`}>
-      <div className="-ml-4 flex h-8 items-center gap-4 pl-4 font-display text-[14px] text-sidebar-foreground">
+    <div className="pl-3.5" title={`${files} files${inTrash > 0 ? ` · ${bytes(inTrash)} in trash` : ''}`}>
+      <div className="-ml-3.5 flex h-9 items-center gap-3.5 pl-3.5 font-display text-[14px] text-sidebar-foreground">
         <Cloud size={20} strokeWidth={1.75} className="text-muted-foreground" />
         Storage
       </div>
@@ -388,6 +389,7 @@ function StorageMeter() {
 function SettingsMenu() {
   const [theme, setThemeState] = useState<Theme>(getTheme);
   const [accent, setAccentState] = useState<Accent>(getAccent);
+  const [glass, setGlassState] = useState(getGlass);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -434,6 +436,17 @@ function SettingsMenu() {
             <Moon /> Dark
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          checked={glass}
+          onSelect={(e) => e.preventDefault()}
+          onCheckedChange={(on) => {
+            setGlass(on === true);
+            setGlassState(on === true);
+          }}
+        >
+          Glass effect
+        </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

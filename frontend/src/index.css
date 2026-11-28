@@ -123,6 +123,63 @@
 .dark[data-accent='amber'] { --primary: oklch(0.84 0.1 75); --primary-foreground: oklch(0.3 0.07 60); --primary-soft: oklch(0.4 0.07 60); --primary-soft-foreground: oklch(0.93 0.05 75); }
 .dark[data-accent='ink'] { --primary: #e3e3e3; --primary-foreground: #1f1f1f; --primary-soft: #444746; --primary-soft-foreground: #e3e3e3; }
 
+/*
+ * Optional glass effect (settings > Glass effect; lib/theme.ts sets data-glass on <html>):
+ * a soft gradient tinted by the accent behind everything, see-through panels with blur over it.
+ */
+:root[data-glass] {
+  --backdrop:
+    radial-gradient(65% 60% at 0% 0%, color-mix(in oklch, var(--primary) 45%, transparent), transparent 70%),
+    radial-gradient(55% 55% at 100% 100%, oklch(0.86 0.12 55 / 0.9), transparent 70%),
+    radial-gradient(50% 50% at 90% 5%, oklch(0.84 0.11 320 / 0.7), transparent 70%),
+    radial-gradient(45% 45% at 20% 100%, oklch(0.88 0.09 190 / 0.6), transparent 70%),
+    #eef1f8;
+  --background: transparent;
+  --sidebar: transparent;
+  --card: rgba(255, 255, 255, 0.42);
+  --popover: rgba(255, 255, 255, 0.78);
+  --secondary: rgba(255, 255, 255, 0.55);
+  --muted: rgba(255, 255, 255, 0.45);
+  --muted-hover: rgba(255, 255, 255, 0.75);
+  --accent: rgba(255, 255, 255, 0.55);
+  --sidebar-accent: rgba(255, 255, 255, 0.55);
+  --border: rgba(31, 31, 31, 0.08);
+  --dock: rgba(244, 246, 251, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.75);
+}
+.dark[data-glass] {
+  --backdrop:
+    radial-gradient(65% 60% at 0% 0%, color-mix(in oklch, var(--primary) 38%, transparent), transparent 70%),
+    radial-gradient(55% 55% at 100% 100%, oklch(0.45 0.12 40 / 0.7), transparent 70%),
+    radial-gradient(50% 50% at 90% 5%, oklch(0.42 0.13 310 / 0.6), transparent 70%),
+    radial-gradient(45% 45% at 20% 100%, oklch(0.42 0.09 200 / 0.5), transparent 70%),
+    #0f1013;
+  --card: rgba(26, 27, 30, 0.45);
+  --popover: rgba(40, 42, 46, 0.82);
+  --secondary: rgba(255, 255, 255, 0.07);
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-hover: rgba(255, 255, 255, 0.11);
+  --accent: rgba(255, 255, 255, 0.08);
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.09);
+  --dock: rgba(30, 31, 34, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.1);
+}
+/* Frost what floats over the gradient. */
+:root[data-glass] [data-slot='sidebar-inset'] {
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: 0 20px 50px -24px rgba(30, 30, 60, 0.25);
+}
+:root[data-glass] [data-slot='dropdown-menu-content'],
+:root[data-glass] [data-slot='select-content'],
+:root[data-glass] [data-slot='dialog-content'],
+:root[data-glass] [role='menu'],
+:root[data-glass] [role='listbox'],
+:root[data-glass] nav[aria-label='Main'] {
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+
 @theme inline {
   --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* Titles, navigation and buttons: a rounded geometric face in the spirit of Material's display type. */

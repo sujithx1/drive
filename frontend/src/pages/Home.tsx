@@ -36,7 +36,7 @@ export function Home() {
   return (
     <div className="px-4 pb-8 sm:px-6">
       <div className="flex min-h-16 items-center gap-2 pt-2">
-        <h1 className="px-2 text-[24px] leading-tight font-normal">Welcome to Drive</h1>
+        <h1 className="px-2 text-[24px] leading-tight font-normal">Home</h1>
         <span className="ml-auto">
           <LayoutSwitch layout={layout} onChange={setLayout} />
         </span>
@@ -86,7 +86,7 @@ function FolderCard({ folder, where }: { folder: Item; where: string }) {
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY });
         }}
-        className="flex h-16 items-center gap-3 rounded-xl bg-muted pr-0.5 pl-3 sm:h-[72px] sm:gap-4 sm:pr-1 sm:pl-4 transition-colors hover:bg-[var(--muted-hover)]"
+        className="flex h-16 items-center gap-3 rounded-2xl bg-muted pr-0.5 pl-3 sm:h-[72px] sm:gap-4 sm:pr-1 sm:pl-4 transition-colors hover:bg-[var(--muted-hover)]"
       >
         <FileIcon item={folder} size={24} />
         <span className="grid min-w-0 flex-1">

@@ -133,10 +133,11 @@ export function CommandBox() {
         }}
         placeholder="Search in Drive"
         aria-label="Search files and commands"
-        className={cx('h-12 w-full border-0 bg-secondary pr-6 pl-14 text-[16px] transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:bg-popover focus:shadow-pop focus:outline-none', open ? 'rounded-t-3xl rounded-b-none bg-popover shadow-pop' : 'rounded-full')}
+        className={cx('h-12 w-full border-0 bg-secondary pr-14 pl-14 text-[16px] transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:bg-popover focus:shadow-pop focus:outline-none', open ? 'rounded-t-2xl rounded-b-none bg-popover shadow-pop' : 'rounded-2xl')}
       />
+      {!open && <kbd className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-md border border-faint/50 px-1.5 font-mono text-[12px] text-muted-foreground sm:block">/</kbd>}
       {open && (
-        <div className="absolute top-12 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-b-3xl border-t bg-popover py-2 shadow-pop" role="listbox">
+        <div className="absolute top-12 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-b-2xl border-t bg-popover py-2 shadow-pop" role="listbox">
           {rows.map((r, i) => (
             <button
               key={r.key}

@@ -51,7 +51,7 @@ function glyphOf(item: IconItem): Glyph {
 export function FileIcon({ item, size = 20 }: { item: IconItem; size?: number }) {
   if (item.type === 'folder') {
     const Icon = item.vaultId ? FolderLock : Folder;
-    return <Icon size={size} className="shrink-0 text-muted-foreground" fill="currentColor" stroke="currentColor" strokeWidth={1.5} />;
+    return <Icon size={size} className="shrink-0 text-[#f0a63a]" fill="currentColor" stroke="currentColor" strokeWidth={1.5} />;
   }
   const g = glyphOf(item);
   const box = Math.round(size * 0.84);

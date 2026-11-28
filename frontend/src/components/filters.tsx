@@ -55,8 +55,8 @@ export function FilterChips({ items, value, onChange, meId, people = true }: { i
   const chip = (key: keyof Filters, label: string, options: { id: string; label: string }[]) => {
     const current = options.find((o) => o.id === value[key]);
     return (
-      <span key={key} className={cx('inline-flex h-8 items-center rounded-lg border font-display text-[14px] font-medium transition-colors', current ? 'border-transparent bg-primary-soft text-primary-soft-foreground' : 'border-faint text-foreground')}>
-        <button onClick={(e) => open(e, key, options)} className={cx('flex h-full items-center gap-2 rounded-lg', current ? 'pr-1 pl-2' : 'px-3 hover:bg-accent')}>
+      <span key={key} className={cx('inline-flex h-8 items-center rounded-full border font-display text-[14px] font-medium transition-colors', current ? 'border-transparent bg-primary-soft text-primary-soft-foreground' : 'border-faint text-foreground')}>
+        <button onClick={(e) => open(e, key, options)} className={cx('flex h-full items-center gap-2 rounded-full', current ? 'pr-1 pl-2.5' : 'px-3.5 hover:bg-accent')}>
           {current && <Check size={16} />}
           {current ? current.label : label}
           {!current && <ChevronDown size={16} />}
