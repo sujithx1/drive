@@ -5,6 +5,7 @@
  * frozen rows/columns. Not kept: charts, pivot tables, images, comments, conditional formats.
  */
 import type ExcelJS from 'exceljs';
+import { randomId } from '@/lib/utils';
 
 export interface Cell {
   v?: string | number | boolean | null;
@@ -79,7 +80,7 @@ export async function xlsxToWorkbook(data: ArrayBuffer, name: string): Promise<W
     }
     return id;
   };
-  const out: Workbook = { id: `wb-${crypto.randomUUID().slice(0, 8)}`, name, sheetOrder: [], sheets: {}, styles };
+  const out: Workbook = { id: `wb-${randomId().slice(0, 8)}`, name, sheetOrder: [], sheets: {}, styles };
   wb.worksheets.forEach((ws, i) => {
     const id = `sheet-${i + 1}`;
     const sheet: Sheet = { id, name: ws.name, rowCount: Math.max(ws.rowCount + 50, 1000), columnCount: Math.max(ws.columnCount + 5, 26), cellData: {}, rowData: {}, columnData: {}, mergeData: [] };
@@ -238,7 +239,7 @@ export function csvToWorkbook(text: string, name: string, delimiter?: string): W
     }),
   );
   const width = Math.max(26, ...rows.map((r) => r.length + 2));
-  return { id: `wb-${crypto.randomUUID().slice(0, 8)}`, name, sheetOrder: ['sheet-1'], sheets: { 'sheet-1': { id: 'sheet-1', name: 'Sheet1', rowCount: Math.max(1000, rows.length + 50), columnCount: width, cellData } } };
+  return { id: `wb-${randomId().slice(0, 8)}`, name, sheetOrder: ['sheet-1'], sheets: { 'sheet-1': { id: 'sheet-1', name: 'Sheet1', rowCount: Math.max(1000, rows.length + 50), columnCount: width, cellData } } };
 }
 
 /** One sheet → CSV text. */

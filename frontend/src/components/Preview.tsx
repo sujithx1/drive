@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, KeyRound, Lock, Minus, Plus, Printer, ShieldAlert, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { ChevronLeft, ChevronRight, Download, KeyRound, Lock, Minus, Plus, Printer, Sheet, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, download, type Item } from '../api/drive';
 import { bytes, fullDate, previewKind } from '../lib/format';
@@ -61,7 +62,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/80 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0b0c0e]/92 text-white backdrop-blur-2xl">
       <header className="flex h-16 shrink-0 items-center gap-3 bg-gradient-to-b from-black/60 to-transparent px-3 sm:px-4">
         <IconButton label="Close" onClick={onClose} className="text-white/70 hover:bg-white/10 hover:text-white">
           <X size={18} />
@@ -132,7 +133,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
           <VaultBody item={item} url={link.data!.url} kind={kind} />
         ) : (
           <div className="print-area relative flex h-full w-full items-center justify-center">
-            <Body key={item.id} kind={kind} url={link.data!.url} item={item} canDownload={!!link.data!.downloadUrl} printing={printing} onPrinted={() => setPrinting(false)} />
+            <Body key={item.id} kind={kind} url={link.data!.url} item={item} canDownload={!!link.data!.downloadUrl} printing={printing} onPrinted={() => setPrinting(false)} onClose={onClose} />
             {link.data!.watermark && <Watermark wm={link.data!.watermark as WM} />}
           </div>
         )}
@@ -165,7 +166,7 @@ function NavButton({ side, onClick, children }: { side: 'left' | 'right'; onClic
   );
 }
 
-function Body({ kind, url, item, canDownload, printing, onPrinted }: { kind: ReturnType<typeof previewKind>; url: string; item: Item; canDownload: boolean; printing: boolean; onPrinted: () => void }) {
+function Body({ kind, url, item, canDownload, printing, onPrinted, onClose }: { kind: ReturnType<typeof previewKind>; url: string; item: Item; canDownload: boolean; printing: boolean; onPrinted: () => void; onClose?: () => void }) {
   switch (kind) {
     case 'image':
       return <ImageViewer url={url} name={item.name} />;
@@ -182,18 +183,57 @@ function Body({ kind, url, item, canDownload, printing, onPrinted }: { kind: Ret
     case 'text':
       return <TextBody url={url} />;
     default:
-      return (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <FileIcon item={item} size={44} />
-          <p className="text-[14px] text-white/80">This file type cannot be shown in the browser.</p>
-          {canDownload && (
-            <Button variant="primary" onClick={() => download(item).catch(() => {})}>
-              <Download size={16} /> Download
-            </Button>
-          )}
-        </div>
-      );
+      return <CannotShow item={item} canDownload={canDownload} onClose={onClose} />;
   }
+}
+
+/**
+ * A file the browser cannot show. Excel and CSV files can open as a Drive spreadsheet (a copy
+ * is made, like "Open as spreadsheet" in the file menu); anything else offers a download.
+ */
+function CannotShow({ item, canDownload, onClose }: { item: Item; canDownload: boolean; onClose?: () => void }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [opening, setOpening] = useState(false);
+  const sheet = canDownload && !item.vaultId && /\.(xlsx|xlsm|csv|tsv)$/i.test(item.name);
+  const openAsSheet = () => {
+    setOpening(true);
+    void import('../editors/exporters')
+      .then((m) => m.openAsSpreadsheet(item))
+      .then((sid) => {
+        void qc.invalidateQueries({ queryKey: ['list'] });
+        onClose?.();
+        void navigate({ to: '/sheet/$sheetId', params: { sheetId: sid } });
+      })
+      .catch((e: Error) => {
+        setOpening(false);
+        toast(e.message, 'error');
+      });
+  };
+  return (
+    <div className="flex max-w-sm flex-col items-center gap-4 rounded-3xl bg-white/[0.06] px-8 py-10 text-center ring-1 ring-white/10">
+      <FileIcon item={item} size={56} />
+      <div>
+        <p className="text-[16px] font-medium">{sheet ? 'Open this file as a spreadsheet' : 'No preview available'}</p>
+        <p className="mt-1 text-[13px] text-white/60">
+          {sheet ? 'A copy opens in the Drive spreadsheet editor. The original file stays as it is.' : 'This file type cannot be shown in the browser.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        {sheet && (
+          <Button variant="primary" onClick={openAsSheet} disabled={opening}>
+            {opening ? <Spinner className="text-current" /> : <Sheet size={16} />} Open as spreadsheet
+          </Button>
+        )}
+        {canDownload && (
+          <Button variant={sheet ? 'outline' : 'primary'} className={sheet ? 'border-white/30 text-white hover:bg-white/10 hover:text-white' : ''} onClick={() => download(item).catch(() => {})}>
+            <Download size={16} /> Download
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /** Vault files: fetched scrambled, decrypted in this tab, then shown like any other file. */
