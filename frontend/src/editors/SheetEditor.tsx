@@ -5,10 +5,34 @@ import { UniverSheetsFilterPreset } from '@univerjs/preset-sheets-filter';
 import filterEnUS from '@univerjs/preset-sheets-filter/locales/en-US';
 import { UniverSheetsSortPreset } from '@univerjs/preset-sheets-sort';
 import sortEnUS from '@univerjs/preset-sheets-sort/locales/en-US';
-import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
+import { UniverSheetsConditionalFormattingPreset } from '@univerjs/preset-sheets-conditional-formatting';
+import cfEnUS from '@univerjs/preset-sheets-conditional-formatting/locales/en-US';
+import { UniverSheetsDataValidationPreset } from '@univerjs/preset-sheets-data-validation';
+import dvEnUS from '@univerjs/preset-sheets-data-validation/locales/en-US';
+import { UniverSheetsDrawingPreset } from '@univerjs/preset-sheets-drawing';
+import drawingEnUS from '@univerjs/preset-sheets-drawing/locales/en-US';
+import { UniverSheetsFindReplacePreset } from '@univerjs/preset-sheets-find-replace';
+import findEnUS from '@univerjs/preset-sheets-find-replace/locales/en-US';
+import { UniverSheetsHyperLinkPreset } from '@univerjs/preset-sheets-hyper-link';
+import linkEnUS from '@univerjs/preset-sheets-hyper-link/locales/en-US';
+import { UniverSheetsNotePreset } from '@univerjs/preset-sheets-note';
+import noteEnUS from '@univerjs/preset-sheets-note/locales/en-US';
+import { UniverSheetsTablePreset } from '@univerjs/preset-sheets-table';
+import tableEnUS from '@univerjs/preset-sheets-table/locales/en-US';
+import { UniverSheetsThreadCommentPreset } from '@univerjs/preset-sheets-thread-comment';
+import commentEnUS from '@univerjs/preset-sheets-thread-comment/locales/en-US';
+import { createUniver, LocaleType, mergeLocales, UserManagerService } from '@univerjs/presets';
 import '@univerjs/preset-sheets-core/lib/index.css';
 import '@univerjs/preset-sheets-filter/lib/index.css';
 import '@univerjs/preset-sheets-sort/lib/index.css';
+import '@univerjs/preset-sheets-conditional-formatting/lib/index.css';
+import '@univerjs/preset-sheets-data-validation/lib/index.css';
+import '@univerjs/preset-sheets-drawing/lib/index.css';
+import '@univerjs/preset-sheets-find-replace/lib/index.css';
+import '@univerjs/preset-sheets-hyper-link/lib/index.css';
+import '@univerjs/preset-sheets-note/lib/index.css';
+import '@univerjs/preset-sheets-table/lib/index.css';
+import '@univerjs/preset-sheets-thread-comment/lib/index.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/drive';
 import { errText } from '../components/dialogs';
@@ -36,7 +60,7 @@ export function SheetEditor({ id }: { id: string }) {
   const [history, setHistory] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [printRows, setPrintRows] = useState<string[][] | null>(null);
-  const me = qc.getQueryData<{ name: string; phone: string | null; email: string | null }>(['me']);
+  const me = qc.getQueryData<{ id: string; name: string; phone: string | null; email: string | null }>(['me']);
   const previewDispose = useRef<(() => void) | null>(null);
   const changedRef = useRef(changed);
   changedRef.current = changed;
@@ -53,19 +77,45 @@ export function SheetEditor({ id }: { id: string }) {
       const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
       const { univer, univerAPI } = createUniver({
         locale: LocaleType.EN_US,
-        locales: { [LocaleType.EN_US]: mergeLocales(coreEnUS, sortEnUS, filterEnUS) },
+        locales: {
+          [LocaleType.EN_US]: mergeLocales(coreEnUS, sortEnUS, filterEnUS, findEnUS, linkEnUS, commentEnUS, noteEnUS, dvEnUS, cfEnUS, drawingEnUS, tableEnUS),
+        },
         darkMode: dark,
-        presets: [UniverSheetsCorePreset({ container: el }), UniverSheetsSortPreset(), UniverSheetsFilterPreset()],
+        presets: [
+          UniverSheetsCorePreset({ container: el }),
+          UniverSheetsSortPreset(),
+          UniverSheetsFilterPreset(),
+          UniverSheetsFindReplacePreset(),
+          UniverSheetsHyperLinkPreset(),
+          UniverSheetsThreadCommentPreset(),
+          UniverSheetsNotePreset(),
+          UniverSheetsDataValidationPreset(),
+          UniverSheetsConditionalFormattingPreset(),
+          UniverSheetsDrawingPreset(),
+          UniverSheetsTablePreset(),
+        ],
       });
       apiRef.current = univerAPI;
       const book = data && typeof data === 'object' && 'sheets' in (data as object) ? (data as Workbook) : { name: query.data?.item.name ?? 'Sheet' };
       const wb = univerAPI.createWorkbook(book as never);
       if (!editable) wb.setEditable(false);
+      // Comments and notes are signed with the person's name. Univer's local permission check reads
+      // the role from the id's "Owner_" prefix; without it the grid turns read-only. Drive's own
+      // access rules (above) still decide who may edit.
+      const people = univer.__getInjector().get(UserManagerService);
+      if (me) people.setCurrentUser({ userID: `Owner_${me.id}`, name: me.name });
+      // Comments keep only the author's id; look up the names of the others so they show.
+      const authors = [...new Set(JSON.stringify(book).match(/Owner_[0-9a-f-]{36}/g) ?? [])].map((u) => u.slice(6)).filter((u) => u !== me?.id);
+      if (authors.length)
+        api
+          .userNames(authors)
+          .then((list) => list.forEach((u) => people.addUser({ userID: `Owner_${u.id}`, name: u.name })))
+          .catch(() => {});
       // Changes worth saving are "mutations"; recalculated formula results are not edits.
       const sub = univerAPI.addEvent(univerAPI.Event.CommandExecuted, (e) => {
-        // Only changes to the sheet itself count: not the cell editor's own document, not
-        // recalculated formula results, not selection.
-        if (!editable || e.type !== 2 || !/^sheet\.mutation\./.test(e.id)) return;
+        // Changes to the workbook count (cells, comments, links, rules, images, tables). Not: the
+        // cell editor's own document, recalculated formula results, selection (not a mutation).
+        if (!editable || e.type !== 2 || /^(doc|formula)\./.test(e.id)) return;
         changedRef.current();
       });
       return () => {

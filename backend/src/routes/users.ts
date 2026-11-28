@@ -1,4 +1,4 @@
-import { desc, eq, ilike, isNull, or, and } from 'drizzle-orm';
+import { desc, eq, ilike, inArray, isNull, or, and } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { normalizePhone } from '../auth/mds';
@@ -23,6 +23,14 @@ userRoutes.get('/users/search', async (c) => {
     .where(and(eq(users.active, true), or(ilike(users.name, term), ilike(users.phone, term), ilike(users.email, term))))
     .limit(10);
   return ok(c, rows.filter((u) => u.id !== c.get('user').id).map(publicUser));
+});
+
+/** Names for people seen in a file (comment authors in a spreadsheet). Ids and names only. */
+userRoutes.get('/users/names', async (c) => {
+  const ids = [...new Set((c.req.query('ids') ?? '').split(',').filter((id) => /^[0-9a-f-]{36}$/.test(id)))].slice(0, 200);
+  if (!ids.length) return ok(c, []);
+  const rows = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids));
+  return ok(c, rows);
 });
 
 // ---------- admin ----------

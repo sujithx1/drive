@@ -275,6 +275,7 @@ export const api = {
   shares: (id: string) => http.get<Shares>(`/drive/nodes/${id}/shares`),
   share: (id: string, userId: string, role: 'viewer' | 'editor') => http.post<Shares>(`/drive/nodes/${id}/shares`, { userId, role }),
   unshare: (id: string, userId: string) => http.del(`/drive/nodes/${id}/shares/${userId}`),
+  userNames: (ids: string[]) => http.get<{ id: string; name: string }[]>(`/users/names?ids=${ids.join(',')}`),
   findPeople: (q: string) => http.get<User[]>(`/users/search?q=${encodeURIComponent(q)}`),
 
   adminUsers: () =>
