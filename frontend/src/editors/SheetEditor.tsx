@@ -233,7 +233,7 @@ export function SheetEditor({ id }: { id: string }) {
       />
       {conflict && <ConflictBar text={conflict} />}
       {previewing && (
-        <div className="flex items-center gap-3 border-b border-line bg-accent-soft px-4 py-2 text-[13px] text-accent print:hidden">
+        <div className="flex items-center gap-3 border-b border-line bg-primary-soft px-4 py-2 text-[13px] text-primary print:hidden">
           <span className="flex-1">Looking at “{previewing}”. This is not the current spreadsheet; changes here are not saved.</span>
           <Button variant="outline" className="h-8" onClick={() => setPreviewing(null)}>
             Back to current

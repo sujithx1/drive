@@ -21,18 +21,18 @@ export function Health() {
   ];
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
-      <h1 className="mb-4 text-[18px] font-semibold tracking-tight">Health</h1>
+      <h1 className="mb-4 text-[24px] leading-tight font-normal">Health</h1>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([k, v]) => (
-          <div key={k} className="rounded-lg border border-line bg-panel px-4 py-3">
-            <div className="text-[12px] text-muted">{k}</div>
-            <div className="mt-0.5 text-[18px] font-semibold tabular">{v}</div>
+          <div key={k} className="rounded-xl border bg-card px-4 py-3">
+            <div className="text-[12px] text-muted-foreground">{k}</div>
+            <div className="mt-0.5 text-[20px] font-medium tabular">{v}</div>
           </div>
         ))}
       </div>
 
-      <h2 className="mb-2 text-[14px] font-semibold">Services</h2>
-      <ul className="mb-6 divide-y divide-line rounded-lg border border-line bg-panel text-[13px]">
+      <h2 className="mb-2 text-[14px] font-medium">Services</h2>
+      <ul className="mb-6 divide-y divide-line rounded-xl border bg-card text-[13px]">
         <Service ok={services.database} name="Database" detail="Postgres" />
         <Service ok={services.storage.ok} name="File storage" detail={`${services.storage.kind === 's3' ? 'SeaweedFS / S3' : 'This computer'} · ${services.storage.where}`} />
         <Service ok={services.scanner.on ? !!services.scanner.ok : null} name="Virus scanner" detail={services.scanner.on ? `ClamAV at ${services.scanner.where}` : 'Off (CLAMAV_HOST is empty)'} neutral={!services.scanner.on} />
@@ -40,29 +40,29 @@ export function Health() {
         <Service ok={null} name="API running for" detail={up > 86400 ? `${Math.floor(up / 86400)} days` : up > 3600 ? `${Math.floor(up / 3600)} hours` : `${Math.floor(up / 60)} minutes`} neutral />
       </ul>
 
-      <h2 className="mb-2 text-[14px] font-semibold">Virus scan problems</h2>
+      <h2 className="mb-2 text-[14px] font-medium">Virus scan problems</h2>
       {scans.length === 0 ? (
-        <p className="mb-6 text-[13px] text-muted">None.</p>
+        <p className="mb-6 text-[13px] text-muted-foreground">None.</p>
       ) : (
-        <ul className="mb-6 divide-y divide-line rounded-lg border border-line bg-panel text-[13px]">
+        <ul className="mb-6 divide-y divide-line rounded-xl border bg-card text-[13px]">
           {scans.map((s) => (
             <li key={s.id} className="flex gap-3 px-4 py-2">
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              <span className={cx(s.status === 'infected' ? 'text-danger' : 'text-muted')}>{s.status === 'infected' ? `Blocked: ${s.result}` : s.status === 'pending' ? 'Waiting' : `Could not scan: ${s.result ?? ''}`}</span>
-              <span className="text-muted tabular">{when(s.updatedAt)}</span>
+              <span className={cx(s.status === 'infected' ? 'text-danger' : 'text-muted-foreground')}>{s.status === 'infected' ? `Blocked: ${s.result}` : s.status === 'pending' ? 'Waiting' : `Could not scan: ${s.result ?? ''}`}</span>
+              <span className="text-muted-foreground tabular">{when(s.updatedAt)}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <h2 className="mb-2 text-[14px] font-semibold">Recent failures</h2>
+      <h2 className="mb-2 text-[14px] font-medium">Recent failures</h2>
       {failures.length === 0 ? (
-        <p className="text-[13px] text-muted">No server errors since the API started.</p>
+        <p className="text-[13px] text-muted-foreground">No server errors since the API started.</p>
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-panel text-[13px]">
+        <ul className="divide-y divide-line rounded-xl border bg-card text-[13px]">
           {failures.map((f, i) => (
             <li key={i} className="px-4 py-2">
-              <span className="text-muted tabular" title={fullDate(f.at)}>
+              <span className="text-muted-foreground tabular" title={fullDate(f.at)}>
                 {when(f.at)}
               </span>{' '}
               <span className="font-mono text-[12px]">{f.path}</span>
@@ -78,10 +78,10 @@ export function Health() {
 function Service({ ok, name, detail, neutral }: { ok: boolean | null; name: string; detail: string; neutral?: boolean }) {
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
-      <span className={cx('size-2 rounded-full', neutral || ok === null ? 'bg-faint' : ok ? 'bg-accent' : 'bg-danger')} />
+      <span className={cx('size-2 rounded-full', neutral || ok === null ? 'bg-faint' : ok ? 'bg-primary' : 'bg-danger')} />
       <span className="w-36 font-medium">{name}</span>
-      <span className="min-w-0 flex-1 truncate text-muted">{detail}</span>
-      {!neutral && ok !== null && <span className={ok ? 'text-accent' : 'text-danger'}>{ok ? 'Working' : 'Down'}</span>}
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">{detail}</span>
+      {!neutral && ok !== null && <span className={ok ? 'text-primary' : 'text-danger'}>{ok ? 'Working' : 'Down'}</span>}
     </li>
   );
 }

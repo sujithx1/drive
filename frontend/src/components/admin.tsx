@@ -33,11 +33,11 @@ export function ActivityDialog({ item, onClose }: { item: Pick<Item, 'id' | 'nam
       }
     >
       <div className="mb-3 flex gap-2">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           From
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1" />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           To
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-1" />
         </label>
@@ -56,9 +56,9 @@ export function PersonPanel({ userId, onClose }: { userId: string; onClose: () =
   const d = useQuery({ queryKey: ['person', userId], queryFn: () => api.userDetail(userId) });
   const u = d.data?.user;
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-line bg-panel shadow-2xl" aria-label="Person details">
+    <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-line bg-popover shadow-pop sm:my-3 sm:mr-3 sm:rounded-2xl sm:border" aria-label="Person details">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
-        <span className="flex-1 text-[14px] font-semibold">Person</span>
+        <span className="flex-1 text-[14px] font-medium">Person</span>
         <IconButton label="Close" onClick={onClose}>
           <X size={16} />
         </IconButton>
@@ -72,39 +72,39 @@ export function PersonPanel({ userId, onClose }: { userId: string; onClose: () =
           <div className="mb-4 flex items-center gap-3">
             <Avatar name={u.name} size={40} />
             <div>
-              <p className="text-[15px] font-medium">{u.name}</p>
-              <p className="text-[13px] text-muted">{[u.phone, u.email].filter(Boolean).join(' · ')}</p>
+              <p className="text-[16px] font-medium">{u.name}</p>
+              <p className="text-[13px] text-muted-foreground">{[u.phone, u.email].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
           <dl className="mb-5 grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-            <dt className="text-muted">Role</dt>
+            <dt className="text-muted-foreground">Role</dt>
             <dd>{u.role === 'admin' ? 'Admin' : 'User'}</dd>
-            <dt className="text-muted">Access</dt>
+            <dt className="text-muted-foreground">Access</dt>
             <dd>{u.active ? 'On' : 'Off'}</dd>
-            <dt className="text-muted">MDS account</dt>
+            <dt className="text-muted-foreground">MDS account</dt>
             <dd>{u.mdsLinked ? 'Linked' : 'Not signed in yet'}</dd>
-            <dt className="text-muted">Files</dt>
+            <dt className="text-muted-foreground">Files</dt>
             <dd>
               {d.data!.files} · {bytes(d.data!.usedBytes)}
               {u.quotaMb ? ` of ${bytes(u.quotaMb * 1024 * 1024)}` : ''}
             </dd>
-            <dt className="text-muted">Added</dt>
+            <dt className="text-muted-foreground">Added</dt>
             <dd>{fullDate(u.createdAt)}</dd>
-            <dt className="text-muted">Last sign-in</dt>
+            <dt className="text-muted-foreground">Last sign-in</dt>
             <dd>{u.lastLoginAt ? fullDate(u.lastLoginAt) : 'Never'}</dd>
           </dl>
 
-          <h3 className="mb-1 text-[12px] font-medium text-muted">Signed in on</h3>
+          <h3 className="mb-1 text-[12px] font-medium text-muted-foreground">Signed in on</h3>
           {d.data!.sessions.length === 0 ? (
-            <p className="mb-5 text-[13px] text-muted">No active sign-ins.</p>
+            <p className="mb-5 text-[13px] text-muted-foreground">No active sign-ins.</p>
           ) : (
             <ul className="mb-5 divide-y divide-line">
               {d.data!.sessions.map((s) => (
                 <li key={s.id} className="flex items-center gap-2 py-2 text-[13px]">
                   <span className="flex-1">
                     {s.device}
-                    {s.personal && <span className="ml-1 text-[11px] text-muted">(personal)</span>}
-                    <span className="block text-[12px] text-muted">
+                    {s.personal && <span className="ml-1 text-[12px] text-muted-foreground">(personal)</span>}
+                    <span className="block text-[12px] text-muted-foreground">
                       Last active {when(s.lastSeenAt)}
                       {s.ip ? ` · ${s.ip}` : ''}
                     </span>
@@ -149,12 +149,12 @@ export function PersonPanel({ userId, onClose }: { userId: string; onClose: () =
           )}
 
           <div className="mb-1 flex items-center gap-3">
-            <h3 className="text-[12px] font-medium text-muted">Recent activity</h3>
-            <Link to="/admin/audit" search={{ actorId: userId, actorName: u.name } as never} className="text-[12px] text-accent hover:underline">
+            <h3 className="text-[12px] font-medium text-muted-foreground">Recent activity</h3>
+            <Link to="/admin/audit" search={{ actorId: userId, actorName: u.name } as never} className="text-[12px] text-primary hover:underline">
               Open in audit log
             </Link>
             <button
-              className="text-[12px] text-accent hover:underline"
+              className="text-[12px] text-primary hover:underline"
               onClick={() => downloadWithSession(api.auditCsvUrl({ actorId: userId }), 'activity.csv').catch((e) => toast(errText(e), 'error'))}
             >
               Export CSV
@@ -198,11 +198,11 @@ export function PoolDialog({ item, onClose }: { item: Pick<Item, 'id' | 'name'>;
         </>
       }
     >
-      <p className="mb-3 text-[13px] text-muted">New uploads in this folder (and its subfolders) go to the pool you choose. Files already here stay where they are; move whole pools on the Storage page.</p>
+      <p className="mb-3 text-[13px] text-muted-foreground">New uploads in this folder (and its subfolders) go to the pool you choose. Files already here stay where they are; move whole pools on the Storage page.</p>
       {pools.isLoading ? (
         <Spinner />
       ) : (
-        <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px]">
+        <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-9 w-full rounded-xl border border-line bg-card px-2.5 text-[13px]">
           <option value="">Follow the default ({pools.data?.pools.find((p) => p.isDefault)?.name})</option>
           {pools.data?.pools.map((p) => (
             <option key={p.id} value={p.id}>

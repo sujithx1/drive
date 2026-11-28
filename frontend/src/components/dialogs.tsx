@@ -88,11 +88,11 @@ export function LinkDialog({ label, onSave, onClose }: { label: string; onSave: 
       }
     >
       <div className="flex flex-col gap-3">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Web address
           <Input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} className="mt-1" />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Name (optional)
           <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="Shown in the list" className="mt-1" />
         </label>
@@ -133,7 +133,7 @@ export function ConfirmDialog({ title, body, action, danger, onConfirm, onClose 
         </>
       }
     >
-      <p className="text-[13px] leading-relaxed text-muted">{body}</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground">{body}</p>
     </Dialog>
   );
 }
@@ -182,7 +182,7 @@ export function MoveDialog({ items, onClose }: { items: Item[]; onClose: () => v
         {at.trail.map((t, i) => (
           <span key={i} className="flex items-center gap-1">
             {i > 0 && <ChevronRight size={14} className="text-faint" />}
-            <button className="rounded px-1 text-muted hover:bg-hover hover:text-ink" onClick={() => setAt({ id: t.id, trail: at.trail.slice(0, i + 1) })}>
+            <button className="rounded px-1 text-muted-foreground hover:bg-hover hover:text-ink" onClick={() => setAt({ id: t.id, trail: at.trail.slice(0, i + 1) })}>
               {t.name}
             </button>
           </span>
@@ -194,7 +194,7 @@ export function MoveDialog({ items, onClose }: { items: Item[]; onClose: () => v
             <Spinner />
           </div>
         ) : folders.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1 text-[13px] text-muted">
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-[13px] text-muted-foreground">
             <HardDrive size={18} className="text-faint" />
             No folders here
           </div>
@@ -208,7 +208,7 @@ export function MoveDialog({ items, onClose }: { items: Item[]; onClose: () => v
           ))
         )}
       </div>
-      {here && <p className="mt-2 text-[12px] text-muted">{items.length === 1 ? 'It is' : 'They are'} already in this folder.</p>}
+      {here && <p className="mt-2 text-[12px] text-muted-foreground">{items.length === 1 ? 'It is' : 'They are'} already in this folder.</p>}
     </Dialog>
   );
 }
@@ -220,9 +220,9 @@ function PersonPicker({ exclude, onPick }: { exclude: Set<string | undefined>; o
     <div className="relative flex-1">
       <Input autoFocus placeholder="Name or phone number" value={q} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
-        <div className="absolute top-10 right-0 left-0 z-10 max-h-56 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
-          {found.isLoading && <div className="px-3 py-2 text-[13px] text-muted">Searching…</div>}
-          {found.data?.length === 0 && <div className="px-3 py-2 text-[13px] text-muted">No one found. They need to sign in to Drive once, or an admin can add them.</div>}
+        <div className="absolute top-10 right-0 left-0 z-10 max-h-56 overflow-y-auto rounded-2xl border border-line bg-popover shadow-pop">
+          {found.isLoading && <div className="px-3 py-2 text-[13px] text-muted-foreground">Searching…</div>}
+          {found.data?.length === 0 && <div className="px-3 py-2 text-[13px] text-muted-foreground">No one found. They need to sign in to Drive once, or an admin can add them.</div>}
           {found.data
             ?.filter((u) => !exclude.has(u.id))
             .map((u) => (
@@ -237,7 +237,7 @@ function PersonPicker({ exclude, onPick }: { exclude: Set<string | undefined>; o
                 <Avatar name={u.name} />
                 <span className="flex-1">
                   <span className="block text-[13px]">{u.name}</span>
-                  <span className="block text-[12px] text-muted">{u.phone ?? u.email}</span>
+                  <span className="block text-[12px] text-muted-foreground">{u.phone ?? u.email}</span>
                 </span>
               </button>
             ))}
@@ -248,7 +248,7 @@ function PersonPicker({ exclude, onPick }: { exclude: Set<string | undefined>; o
 }
 
 const RoleSelect = ({ value, onChange, small }: { value: 'viewer' | 'editor'; onChange: (r: 'viewer' | 'editor') => void; small?: boolean }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value as 'viewer' | 'editor')} className={`${small ? 'h-8 text-[12px]' : 'h-9 text-[13px]'} rounded-md border border-line bg-panel px-2`}>
+  <select value={value} onChange={(e) => onChange(e.target.value as 'viewer' | 'editor')} className={`${small ? 'h-8 text-[12px]' : 'h-9 text-[13px]'} rounded-xl border border-line bg-card px-2.5`}>
     <option value="viewer">Can view</option>
     <option value="editor">Can edit</option>
   </select>
@@ -279,7 +279,7 @@ function ShareMany({ items, onClose }: { items: Item[]; onClose: () => void }) {
         />
         <RoleSelect value={role} onChange={setRole} />
       </div>
-      <p className="mt-2 text-[12px] text-muted">The person gets this access to every chosen item you own. To change or remove access, share items one at a time.</p>
+      <p className="mt-2 text-[12px] text-muted-foreground">The person gets this access to every chosen item you own. To change or remove access, share items one at a time.</p>
       {added.length > 0 && (
         <ul className="mt-4 text-[13px]">
           {added.map((a, i) => (
@@ -317,9 +317,9 @@ function ShareOne({ item, onClose }: { item: Item; onClose: () => void }) {
         <PersonPicker exclude={already} onPick={(u) => call(api.share(item.id, u.id, role))} />
         <RoleSelect value={role} onChange={setRole} />
       </div>
-      {item.type === 'folder' && <p className="mt-2 text-[12px] text-muted">People get the same access to everything inside this folder.</p>}
+      {item.type === 'folder' && <p className="mt-2 text-[12px] text-muted-foreground">People get the same access to everything inside this folder.</p>}
 
-      <h3 className="mt-5 mb-1 text-[12px] font-medium text-muted">People with access</h3>
+      <h3 className="mt-5 mb-1 text-[12px] font-medium text-muted-foreground">People with access</h3>
       {shares.isLoading ? (
         <Spinner className="my-3" />
       ) : (
@@ -350,20 +350,20 @@ export function AccessList({
         <Avatar name={shares.owner.name} />
         <span className="min-w-0 flex-1 truncate text-[13px]">
           {shares.owner.name}
-          <span className="block text-[12px] text-muted">{shares.owner.phone}</span>
+          <span className="block text-[12px] text-muted-foreground">{shares.owner.phone}</span>
         </span>
-        <span className="text-[12px] text-muted">Owner</span>
+        <span className="text-[12px] text-muted-foreground">Owner</span>
       </li>
       {shares.people.map((p) => (
         <li key={p.userId} className="flex items-center gap-3 py-2">
           <Avatar name={p.name} />
           <span className="min-w-0 flex-1 truncate text-[13px]">
             {p.name}
-            <span className="block text-[12px] text-muted">{p.phone}</span>
+            <span className="block text-[12px] text-muted-foreground">{p.phone}</span>
           </span>
-          {onRole ? <RoleSelect small value={p.role} onChange={(r) => onRole(p.userId, r)} /> : <span className="text-[12px] text-muted">{p.role === 'editor' ? 'Can edit' : 'Can view'}</span>}
+          {onRole ? <RoleSelect small value={p.role} onChange={(r) => onRole(p.userId, r)} /> : <span className="text-[12px] text-muted-foreground">{p.role === 'editor' ? 'Can edit' : 'Can view'}</span>}
           {onRemove && (
-            <button aria-label={`Remove ${p.name}`} title="Remove" className="rounded p-1 text-muted hover:bg-hover hover:text-danger" onClick={() => onRemove(p.userId)}>
+            <button aria-label={`Remove ${p.name}`} title="Remove" className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-danger" onClick={() => onRemove(p.userId)}>
               <X size={14} />
             </button>
           )}
@@ -381,7 +381,7 @@ export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
     .map((w) => w[0]!.toUpperCase())
     .join('');
   return (
-    <span style={{ width: size, height: size }} className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+    <span style={{ width: size, height: size }} className="inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-medium text-primary">
       {initials || '?'}
     </span>
   );

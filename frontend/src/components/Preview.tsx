@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, download, type Item } from '../api/drive';
 import { bytes, fullDate, previewKind } from '../lib/format';
 import { FileIcon } from './FileIcon';
-import { Button, IconButton, Spinner, useToast } from './ui';
+import { Button, IconButton, Spinner, Stamp, useToast } from './ui';
 import { RequestAccessDialog, Watermark } from './security';
 import { UnlockDialog } from './vault';
 import { decryptBytes, keyFor, useVaultState } from '../lib/vault';
@@ -61,8 +61,8 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#111110]/95 text-white">
-      <header className="flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4">
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/80 text-white">
+      <header className="flex h-16 shrink-0 items-center gap-3 bg-gradient-to-b from-black/60 to-transparent px-3 sm:px-4">
         <IconButton label="Close" onClick={onClose} className="text-white/70 hover:bg-white/10 hover:text-white">
           <X size={18} />
         </IconButton>
@@ -74,14 +74,22 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
             {item.scanStatus === 'pending' && ' · Virus scan running'}
           </div>
         </div>
-        {item.vaultId && <Chip>Vault file · decrypted on your device</Chip>}
+        {item.vaultId && (
+          <Stamp onDark kind="encrypted" title="Decrypted on your device">
+            Vault
+          </Stamp>
+        )}
         {link.data && !item.vaultId && (
           <span className="hidden items-center gap-1.5 md:flex">
             <Chip>{link.data.role === 'owner' ? 'Owner' : link.data.role === 'editor' ? 'Editor' : 'Viewer'}</Chip>
             {!link.data.downloadUrl && (
-              <Chip title={link.data.personal ? 'You signed in on a personal device.' : 'Your organisation does not allow you to download this file.'}>
-                {link.data.personal ? 'Personal device · view only' : 'View only · downloads disabled by your organisation'}
-              </Chip>
+              <Stamp
+                onDark
+                kind={link.data.personal ? 'personal' : 'view-only'}
+                title={link.data.personal ? 'You signed in on a personal device: view only, watermarked.' : 'Your organisation does not allow you to download this file.'}
+              >
+                View only
+              </Stamp>
             )}
           </span>
         )}
@@ -113,7 +121,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
         {blocked ? (
           <div className="flex max-w-sm flex-col items-center gap-3 text-center">
             <ShieldAlert size={40} className="text-[#f0786b]" />
-            <p className="text-[15px] font-medium">The virus scanner blocked this file</p>
+            <p className="text-[16px] font-medium">The virus scanner blocked this file</p>
             <p className="text-[13px] text-white/60">It cannot be opened or downloaded. Ask the owner to delete it, and tell IT where it came from.</p>
           </div>
         ) : link.isLoading ? (
@@ -140,7 +148,7 @@ export function Preview({ files, index, onIndex, onClose }: { files: Item[]; ind
 }
 
 const Chip = ({ children, title }: { children: React.ReactNode; title?: string }) => (
-  <span title={title} className="rounded bg-white/10 px-2 py-0.5 text-[11.5px] whitespace-nowrap text-white/75">
+  <span title={title} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[12px] whitespace-nowrap text-white/75">
     {children}
   </span>
 );
@@ -252,18 +260,18 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
 
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="mx-auto mb-2 flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[13px]">
-        <button aria-label="Zoom out" title="Zoom out (−)" className="rounded p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(0.8)}>
+      <div className="mx-auto mb-2 flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.08] px-2 py-1 text-[13px]">
+        <button aria-label="Zoom out" title="Zoom out (−)" className="rounded-full p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(0.8)}>
           <Minus size={15} />
         </button>
         <span className="w-12 text-center tabular">{Math.round(scale * 100)}%</span>
-        <button aria-label="Zoom in" title="Zoom in (+)" className="rounded p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(1.25)}>
+        <button aria-label="Zoom in" title="Zoom in (+)" className="rounded-full p-1.5 text-white/80 hover:bg-white/10" onClick={() => change(1.25)}>
           <Plus size={15} />
         </button>
-        <button className="rounded px-2 py-1 hover:bg-white/10" onClick={() => setZoom('fit')} title="Fit (0)">
+        <button className="rounded-full px-2.5 py-1 hover:bg-white/10" onClick={() => setZoom('fit')} title="Fit (0)">
           Fit
         </button>
-        <button className="rounded px-2 py-1 hover:bg-white/10" onClick={() => setZoom(1)}>
+        <button className="rounded-full px-2.5 py-1 hover:bg-white/10" onClick={() => setZoom(1)}>
           100%
         </button>
       </div>
@@ -314,7 +322,7 @@ function TextBody({ url }: { url: string }) {
   });
   if (text.isLoading) return <Spinner />;
   return (
-    <pre className="h-full w-full max-w-4xl overflow-auto rounded bg-[#1b1b19] p-5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-white/90">
+    <pre className="h-full w-full max-w-4xl overflow-auto rounded-2xl bg-white/[0.06] p-5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-white/90">
       {text.data?.text}
       {text.data?.cut && '\n\n… (only the first 512 KB is shown; download for the rest)'}
     </pre>

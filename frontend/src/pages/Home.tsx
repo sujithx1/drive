@@ -1,86 +1,128 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { FileSpreadsheet, FileText, FolderPlus, Link2, Upload } from 'lucide-react';
-import { useEffect } from 'react';
-import { api, type User } from '../api/drive';
+import { ChevronDown, MoreVertical } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, type Item, type User } from '../api/drive';
 import { useTarget } from '../components/AppShell';
+import { FileIcon } from '../components/FileIcon';
 import { FileList } from '../components/FileList';
-import { Spinner } from '../components/ui';
+import { FilterChips, applyFilters, noFilters, type Filters } from '../components/filters';
+import { IconButton, Menu, Spinner, cx } from '../components/ui';
 import { useActions } from '../lib/actions';
 import { LayoutSwitch, useLayout } from './DriveView';
 
-/** The first page after sign-in: quick create, what you opened lately, your starred items. */
+/** Drive's Home: welcome, filter chips, suggested folders, then suggested files (what you opened lately). */
 export function Home() {
   const qc = useQueryClient();
   const me = qc.getQueryData<User>(['me']);
-  const actions = useActions();
-  const { setTarget, openUpload } = useTarget();
+  const { setTarget } = useTarget();
+  const mine = useQuery({ queryKey: ['list', 'my'], queryFn: () => api.list({ view: 'my' }) });
+  const shared = useQuery({ queryKey: ['list', 'shared'], queryFn: () => api.list({ view: 'shared' }) });
   const recent = useQuery({ queryKey: ['list', 'recent'], queryFn: () => api.list({ view: 'recent' }) });
-  const starred = useQuery({ queryKey: ['list', 'starred'], queryFn: () => api.list({ view: 'starred' }) });
   const [layout, setLayout] = useLayout();
+  const [filters, setFilters] = useState<Filters>(noFilters);
 
   useEffect(() => setTarget({ folderId: null, canAdd: true, label: 'My drive', root: 'my' }), [setTarget]);
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const quick = [
-    { label: 'New document', icon: <FileText size={18} />, run: () => actions.ask({ kind: 'doc', parentId: null, label: 'My drive' }) },
-    { label: 'New spreadsheet', icon: <FileSpreadsheet size={18} />, run: () => actions.ask({ kind: 'sheet', parentId: null, label: 'My drive' }) },
-    { label: 'Upload files', icon: <Upload size={18} />, run: openUpload },
-    { label: 'New folder', icon: <FolderPlus size={18} />, run: () => actions.ask({ kind: 'folder', parentId: null, label: 'My drive' }) },
-    { label: 'Link to a web page', icon: <Link2 size={18} />, run: () => actions.ask({ kind: 'link', parentId: null, label: 'My drive' }) },
-  ];
+  // Suggested folders: the folders you touched most lately, yours and shared with you.
+  const folders = [
+    ...(mine.data?.items ?? []).filter((i) => i.type === 'folder').map((f) => ({ f, where: 'In My Drive' })),
+    ...(shared.data?.items ?? []).filter((i) => i.type === 'folder').map((f) => ({ f, where: 'In Shared with me' })),
+  ]
+    .sort((a, b) => b.f.updatedAt.localeCompare(a.f.updatedAt))
+    .slice(0, 8);
+  const files = applyFilters(recent.data?.items ?? [], filters, (i) => i.openedAt ?? i.updatedAt).slice(0, 20);
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
-      <h1 className="text-[20px] font-semibold tracking-tight">
-        {greeting}, {me?.name.split(' ')[0]}
-      </h1>
-      <div className={`mt-4 mb-8 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-5 ${me?.personal ? 'hidden' : ''}`}>
-        {quick.map((q) => (
-          <button key={q.label} onClick={q.run} className="flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-left text-[13.5px] hover:border-faint hover:bg-hover">
-            <span className="text-accent">{q.icon}</span>
-            {q.label}
-          </button>
-        ))}
+    <div className="px-4 pb-8 sm:px-6">
+      <div className="flex min-h-16 items-center gap-2 pt-2">
+        <h1 className="px-2 text-[24px] leading-tight font-normal">Welcome to Drive</h1>
+        <span className="ml-auto">
+          <LayoutSwitch layout={layout} onChange={setLayout} />
+        </span>
+      </div>
+      <div className="mb-4">
+        <FilterChips items={recent.data?.items ?? []} value={filters} onChange={setFilters} meId={me?.id} />
       </div>
 
-      <Section title="Recent" more="/recent" action={<LayoutSwitch layout={layout} onChange={setLayout} />}>
-        {recent.isLoading ? (
-          <Spinner />
-        ) : recent.data?.items.length ? (
-          <FileList items={recent.data.items.slice(0, layout === 'grid' ? 10 : 8)} layout={layout} fixedOrder showOwner showOpened />
-        ) : (
-          <Empty text="Files you open, and your own files that change, show up here." />
-        )}
-      </Section>
+      {folders.length > 0 && (
+        <Section title="Suggested folders">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] sm:gap-3">
+            {folders.map(({ f, where }) => (
+              <FolderCard key={f.id} folder={f} where={where} />
+            ))}
+          </div>
+        </Section>
+      )}
 
-      <Section title="Starred" more="/starred">
-        {starred.isLoading ? (
-          <Spinner />
-        ) : starred.data?.items.length ? (
-          <FileList items={starred.data.items.slice(0, 8)} layout="list" showOwner />
+      <Section title="Suggested files">
+        {recent.isLoading ? (
+          <div className="flex justify-center py-12">
+            <Spinner />
+          </div>
+        ) : files.length ? (
+          <FileList items={files} layout={layout} fixedOrder showOpened />
         ) : (
-          <Empty text="Star the files and folders you use most to find them here." />
+          <div className="py-16 text-center">
+            <p className="font-display text-[20px]">{filters.type || filters.people || filters.modified ? 'No files match your filters' : 'Files you open show up here'}</p>
+            <p className="mt-2 text-[14px] text-muted-foreground">Use the New button to create or upload something</p>
+          </div>
         )}
       </Section>
     </div>
   );
 }
 
-function Section({ title, more, action, children }: { title: string; more: string; action?: React.ReactNode; children: React.ReactNode }) {
+/** A folder card: grey tile with the folder icon, its name and where it lives. */
+function FolderCard({ folder, where }: { folder: Item; where: string }) {
+  const actions = useActions();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <section className="mb-8">
-      <div className="mb-3 flex items-center gap-3">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
-        <Link to={more} className="text-[13px] text-accent hover:underline">
-          See all
-        </Link>
-        <span className="ml-auto">{action}</span>
-      </div>
-      {children}
-    </section>
+    <>
+      <Link
+        to="/folder/$folderId"
+        params={{ folderId: folder.id }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        className="flex h-16 items-center gap-3 rounded-xl bg-muted pr-0.5 pl-3 sm:h-[72px] sm:gap-4 sm:pr-1 sm:pl-4 transition-colors hover:bg-[var(--muted-hover)]"
+      >
+        <FileIcon item={folder} size={24} />
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-[14px] font-medium">{folder.name}</span>
+          <span className="truncate text-[12px] text-muted-foreground">{where}</span>
+        </span>
+        <IconButton
+          label="More actions"
+          className="size-9"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.right - 192, y: r.bottom + 4 });
+          }}
+        >
+          <MoreVertical size={18} />
+        </IconButton>
+      </Link>
+      {menu && <Menu at={menu} items={actions.menuFor(folder, {})} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 
-const Empty = ({ text }: { text: string }) => <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted">{text}</p>;
+/** A heading that folds its section away, like Drive's "Suggested folders ▾". */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="mb-4">
+      <h2 className="flex h-12 items-center">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="-ml-2 flex h-10 items-center gap-2 rounded-full pr-4 pl-2 text-[16px] font-medium transition-colors hover:bg-accent">
+          <ChevronDown size={20} className={cx('text-muted-foreground transition-transform', !open && '-rotate-90')} />
+          {title}
+        </button>
+      </h2>
+      {open && children}
+    </section>
+  );
+}

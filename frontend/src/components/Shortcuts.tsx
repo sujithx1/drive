@@ -26,7 +26,7 @@ export function ShortcutsTable() {
             <td className="py-2 pr-4 whitespace-nowrap">
               <kbd className="rounded border border-line bg-hover px-1.5 py-0.5 font-mono text-[12px]">{k}</kbd>
             </td>
-            <td className="py-2 text-muted">{v}</td>
+            <td className="py-2 text-muted-foreground">{v}</td>
           </tr>
         ))}
       </tbody>

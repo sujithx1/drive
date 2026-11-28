@@ -25,12 +25,12 @@ export function FilePage({ fileId }: { fileId: string }) {
       <div className="py-20 text-center">
         <p className="text-[14px]">{d?.item.type === 'link' ? 'This is a saved web link.' : 'This file is gone, or it is not shared with you.'}</p>
         {d?.item.url && (
-          <a href={d.item.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] text-accent hover:underline">
+          <a href={d.item.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] text-primary hover:underline">
             Open {d.item.url}
           </a>
         )}
         <p>
-          <Link to="/" className="mt-2 inline-block text-[13px] text-accent hover:underline">
+          <Link to="/" className="mt-2 inline-block text-[13px] text-primary hover:underline">
             Go to Home
           </Link>
         </p>

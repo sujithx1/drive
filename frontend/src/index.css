@@ -1,70 +1,192 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
-/* One small palette: warm greys, one green accent, red only for danger. */
+/* Dark mode is the .dark class on <html> (set by lib/theme.ts from the person's choice or the system). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Drive theme: the Google Drive layout on Material Design 3 tokens. A pale blue-grey page, a white
+ * content sheet, blue for actions, light blue for the selected row and nav item. Colour lives in
+ * the file-type icons, not the chrome.
+ * Token names follow shadcn/ui; the older app names are aliases below.
+ */
 :root {
-  --bg: #f7f6f3;
-  --panel: #ffffff;
-  --ink: #1d1c1a;
-  --muted: #6d6b66;
-  --faint: #a19f99;
-  --line: #e6e4df;
-  --hover: #f0eee9;
-  --accent: #1f6f5c;
-  --accent-ink: #ffffff;
-  --accent-soft: #e3f0ec;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
+  --radius: 0.75rem;
+
+  --background: #f8fafd;
+  --foreground: #1f1f1f;
+  --card: #ffffff;
+  --card-foreground: #1f1f1f;
+  --popover: #ffffff;
+  --popover-foreground: #1f1f1f;
+
+  --primary: #0b57d0;
+  --primary-foreground: #ffffff;
+  /* Selected nav item, selected row, active chip. */
+  --primary-soft: #c2e7ff;
+  --primary-soft-foreground: #001d35;
+  --brand: var(--primary);
+
+  /* Search bar, tonal fills. */
+  --secondary: #e9eef6;
+  --secondary-foreground: #1f1f1f;
+  /* Grid cards, suggested folder cards. */
+  --muted: #f0f4f9;
+  --muted-hover: #e1e5ea;
+  --muted-foreground: #444746;
+  --faint: #747775;
+  --accent: rgba(31, 31, 31, 0.07);
+  --accent-foreground: #1f1f1f;
+
+  --destructive: #b3261e;
+  --danger-soft: #f9dedc;
+
+  --border: #e1e3e1;
+  --input: #747775;
+  --ring: #0b57d0;
+
+  --sidebar: #f8fafd;
+  --sidebar-foreground: #1f1f1f;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: rgba(31, 31, 31, 0.07);
+  --sidebar-accent-foreground: #1f1f1f;
+  --sidebar-border: #e1e3e1;
+  --sidebar-ring: var(--ring);
+
+  /* The phone bottom navigation bar. */
+  --dock: #f0f4f9;
+
+  /* Kept for screens styled before: frosted surfaces are plain white sheets now. */
+  --glass: var(--card);
+  --glass-border: var(--border);
+  --backdrop: var(--background);
+
+  /* Material elevation 1 (New button, + button) and 2 (menus). */
+  --elev1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  --pop: 0 2px 6px 2px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --soft: 0 0 0 0 transparent;
   color-scheme: light;
 }
 
-/* Dark: follows the system unless the person picked Light or Dark (html[data-theme]). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #141412;
-    --panel: #1b1b19;
-    --ink: #ecebe6;
-    --muted: #a09e98;
-    --faint: #6f6d68;
-    --line: #2d2c29;
-    --hover: #242421;
-    --accent: #5fb89f;
-    --accent-ink: #0f1f1a;
-    --accent-soft: #1d2f29;
-    --danger: #f0786b;
-    --danger-soft: #3a1d1a;
-    color-scheme: dark;
-  }
+.dark {
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --popover: #282a2c;
+  --popover-foreground: #e3e3e3;
+
+  --primary: #a8c7fa;
+  --primary-foreground: #062e6f;
+  --primary-soft: #004a77;
+  --primary-soft-foreground: #c2e7ff;
+
+  --secondary: #282a2c;
+  --secondary-foreground: #e3e3e3;
+  --muted: #282a2c;
+  --muted-hover: #37393b;
+  --muted-foreground: #c4c7c5;
+  --faint: #8e918f;
+  --accent: rgba(227, 227, 227, 0.08);
+  --accent-foreground: #e3e3e3;
+
+  --destructive: #f2b8b5;
+  --danger-soft: #601410;
+
+  --border: #444746;
+  --input: #8e918f;
+  --ring: #a8c7fa;
+
+  --sidebar: #131314;
+  --sidebar-foreground: #e3e3e3;
+  --sidebar-accent: rgba(227, 227, 227, 0.08);
+  --sidebar-accent-foreground: #e3e3e3;
+  --sidebar-border: #444746;
+
+  --dock: #1e1f20;
+
+  --elev1: 0 1px 3px 1px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --pop: 0 2px 6px 2px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
 }
-:root[data-theme='dark'] {
-    --bg: #141412;
-    --panel: #1b1b19;
-    --ink: #ecebe6;
-    --muted: #a09e98;
-    --faint: #6f6d68;
-    --line: #2d2c29;
-    --hover: #242421;
-    --accent: #5fb89f;
-    --accent-ink: #0f1f1a;
-    --accent-soft: #1d2f29;
-    --danger: #f0786b;
-    --danger-soft: #3a1d1a;
-    color-scheme: dark;
-  }
+
+/* Other accent colours, picked in the settings menu (lib/theme.ts sets data-accent on <html>). */
+:root[data-accent='emerald'] { --primary: oklch(0.5 0.12 155); --primary-soft: oklch(0.91 0.06 155); --primary-soft-foreground: oklch(0.25 0.06 155); --ring: var(--primary); }
+:root[data-accent='violet'] { --primary: oklch(0.5 0.18 290); --primary-soft: oklch(0.92 0.05 290); --primary-soft-foreground: oklch(0.27 0.1 290); --ring: var(--primary); }
+:root[data-accent='rose'] { --primary: oklch(0.52 0.18 15); --primary-soft: oklch(0.92 0.05 15); --primary-soft-foreground: oklch(0.28 0.09 15); --ring: var(--primary); }
+:root[data-accent='amber'] { --primary: oklch(0.52 0.12 60); --primary-soft: oklch(0.92 0.06 75); --primary-soft-foreground: oklch(0.3 0.07 60); --ring: var(--primary); }
+:root[data-accent='ink'] { --primary: #1f1f1f; --primary-soft: #e3e3e3; --primary-soft-foreground: #1f1f1f; --ring: var(--primary); }
+.dark[data-accent='emerald'] { --primary: oklch(0.82 0.1 155); --primary-foreground: oklch(0.25 0.05 155); --primary-soft: oklch(0.38 0.07 155); --primary-soft-foreground: oklch(0.92 0.05 155); }
+.dark[data-accent='violet'] { --primary: oklch(0.82 0.09 290); --primary-foreground: oklch(0.27 0.1 290); --primary-soft: oklch(0.38 0.09 290); --primary-soft-foreground: oklch(0.92 0.04 290); }
+.dark[data-accent='rose'] { --primary: oklch(0.82 0.09 15); --primary-foreground: oklch(0.28 0.09 15); --primary-soft: oklch(0.38 0.09 15); --primary-soft-foreground: oklch(0.92 0.04 15); }
+.dark[data-accent='amber'] { --primary: oklch(0.84 0.1 75); --primary-foreground: oklch(0.3 0.07 60); --primary-soft: oklch(0.4 0.07 60); --primary-soft-foreground: oklch(0.93 0.05 75); }
+.dark[data-accent='ink'] { --primary: #e3e3e3; --primary-foreground: #1f1f1f; --primary-soft: #444746; --primary-soft-foreground: #e3e3e3; }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-ink: var(--ink);
+  --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Titles, navigation and buttons: a rounded geometric face in the spirit of Material's display type. */
+  --font-display: 'Plus Jakarta Sans Variable', 'Roboto Variable', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 10px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-faint: var(--faint);
-  --color-line: var(--line);
-  --color-hover: var(--hover);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--danger);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-dock: var(--dock);
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
+
+  /* Older app names, kept as aliases so every screen picks up the theme. */
+  --color-bg: var(--background);
+  --color-panel: var(--card);
+  --color-ink: var(--foreground);
+  --color-faint: var(--faint);
+  --color-line: var(--border);
+  --color-hover: var(--accent);
+  --color-danger: var(--destructive);
   --color-danger-soft: var(--danger-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+
+  --shadow-pop: var(--pop);
+  --shadow-soft: var(--soft);
+  --shadow-elev1: var(--elev1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
 }
 
 html,
@@ -73,16 +195,34 @@ body,
   height: 100%;
 }
 
+/* The soft gradient behind everything, on its own fixed layer so it never scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--backdrop);
+}
+
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* In the base layer so components that draw their own focus ring (outline-none + ring) win. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
 }
 
 .tabular {
@@ -112,7 +252,7 @@ body {
   border-radius: 2px;
 }
 .pdf-text ::selection {
-  background: rgba(31, 111, 92, 0.3);
+  background: color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
 /* Printing from the viewer: only the file (with its watermark); a notice when not allowed. */
@@ -152,7 +292,7 @@ body {
   min-height: 60vh;
   font-size: 15px;
   line-height: 1.65;
-  color: var(--ink);
+  color: var(--foreground);
 }
 .doc-page .tiptap > * + * {
   margin-top: 0.7em;
@@ -163,18 +303,29 @@ body {
 .doc-page .tiptap ul { list-style: disc; padding-left: 1.5em; }
 .doc-page .tiptap ol { list-style: decimal; padding-left: 1.5em; }
 .doc-page .tiptap li p { margin: 0.15em 0; }
-.doc-page .tiptap blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--muted); }
-.doc-page .tiptap code { background: var(--hover); border-radius: 4px; padding: 0.1em 0.3em; font-size: 0.9em; }
-.doc-page .tiptap pre { background: var(--hover); border-radius: 6px; padding: 0.8em 1em; font-size: 0.88em; overflow-x: auto; }
+.doc-page .tiptap blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
+.doc-page .tiptap code { background: var(--accent); border-radius: 4px; padding: 0.1em 0.3em; font-size: 0.9em; }
+.doc-page .tiptap pre { background: var(--accent); border-radius: 6px; padding: 0.8em 1em; font-size: 0.88em; overflow-x: auto; }
 .doc-page .tiptap pre code { background: none; padding: 0; }
-.doc-page .tiptap a { color: var(--accent); text-decoration: underline; }
-.doc-page .tiptap hr { border: none; border-top: 1px solid var(--line); margin: 1.5em 0; }
+.doc-page .tiptap a { color: var(--primary); text-decoration: underline; }
+.doc-page .tiptap hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
 .doc-page .tiptap img { max-width: 100%; height: auto; border-radius: 4px; }
-.doc-page .tiptap img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.doc-page .tiptap img.ProseMirror-selectednode { outline: 2px solid var(--primary); }
 .doc-page .tiptap table { border-collapse: collapse; width: 100%; table-layout: fixed; overflow: hidden; }
-.doc-page .tiptap td, .doc-page .tiptap th { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; position: relative; }
-.doc-page .tiptap th { background: var(--hover); font-weight: 600; text-align: left; }
-.doc-page .tiptap .selectedCell::after { content: ''; position: absolute; inset: 0; background: var(--accent-soft); opacity: 0.6; pointer-events: none; }
-.doc-page .tiptap .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--accent); pointer-events: none; }
+.doc-page .tiptap td, .doc-page .tiptap th { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; position: relative; }
+.doc-page .tiptap th { background: var(--accent); font-weight: 600; text-align: left; }
+.doc-page .tiptap .selectedCell::after { content: ''; position: absolute; inset: 0; background: var(--primary-soft); opacity: 0.6; pointer-events: none; }
+.doc-page .tiptap .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--primary); pointer-events: none; }
 .doc-page .tiptap.resize-cursor { cursor: col-resize; }
 .doc-page .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint); float: left; height: 0; pointer-events: none; }
+
+.dark {
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}

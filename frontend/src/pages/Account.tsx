@@ -28,17 +28,17 @@ export function Account() {
 
   return (
     <div className="mx-auto max-w-3xl px-3 py-5 sm:px-6">
-      <h1 className="mb-5 text-[18px] font-semibold tracking-tight">Profile &amp; security</h1>
+      <h1 className="mb-5 text-[24px] leading-tight font-normal">Profile &amp; security</h1>
 
-      <section className="mb-6 rounded-lg border border-line bg-panel p-4">
+      <section className="mb-6 rounded-xl border bg-card p-4">
         <div className="mb-4 flex items-center gap-3">
           <Avatar name={me.name} size={40} />
-          <div className="text-[13px] text-muted">
+          <div className="text-[13px] text-muted-foreground">
             {[me.phone, me.email].filter(Boolean).join(' · ')}
             <span className="block">{me.role === 'admin' ? 'Admin' : 'User'} · signs in with MDS</span>
           </div>
         </div>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Name (how colleagues see you)
           <span className="mt-1 flex gap-2">
             <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveName()} maxLength={60} />
@@ -49,8 +49,8 @@ export function Account() {
         </label>
       </section>
 
-      <section className="mb-6 rounded-lg border border-line bg-panel p-4">
-        <h2 className="mb-2 text-[14px] font-semibold">Theme</h2>
+      <section className="mb-6 rounded-xl border bg-card p-4">
+        <h2 className="mb-2 text-[14px] font-medium">Theme</h2>
         <div className="flex gap-2" role="radiogroup" aria-label="Theme">
           {(['system', 'light', 'dark'] as Theme[]).map((t) => (
             <button
@@ -61,20 +61,20 @@ export function Account() {
                 setTheme(t);
                 setThemeState(t);
               }}
-              className={cx('rounded-md border px-4 py-2 text-[13px]', theme === t ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-hover')}
+              className={cx('rounded-md border px-4 py-2 text-[13px]', theme === t ? 'border-primary bg-primary-soft text-primary' : 'border-line hover:bg-hover')}
             >
               {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[12px] text-muted">Remembered in this browser only.</p>
+        <p className="mt-2 text-[12px] text-muted-foreground">Remembered in this browser only.</p>
       </section>
 
       <MappedDrive />
 
-      <section className="rounded-lg border border-line bg-panel p-4">
+      <section className="rounded-xl border bg-card p-4">
         <div className="mb-2 flex items-center gap-3">
-          <h2 className="text-[14px] font-semibold">Where you are signed in</h2>
+          <h2 className="text-[14px] font-medium">Where you are signed in</h2>
           {(sessions.data?.length ?? 0) > 1 && (
             <Button
               className="ml-auto"
@@ -100,9 +100,9 @@ export function Account() {
               <li key={s.id} className="flex items-center gap-3 py-2.5 text-[13px]">
                 <span className="flex-1">
                   {s.device}
-                  {s.current && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">This device</span>}
-                  {s.personal && <span className="ml-2 text-[11px] text-muted">Personal device</span>}
-                  <span className="block text-[12px] text-muted">
+                  {s.current && <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 text-[12px] font-medium text-primary">This device</span>}
+                  {s.personal && <span className="ml-2 text-[12px] text-muted-foreground">Personal device</span>}
+                  <span className="block text-[12px] text-muted-foreground">
                     Signed in {when(s.createdAt)} · last active {when(s.lastSeenAt)}
                     {s.ip ? ` · ${s.ip}` : ''}
                   </span>
@@ -127,7 +127,7 @@ export function Account() {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-[12px] text-muted">To sign out here, use Sign out in the account menu. That also ends your MDS sign-in in other MDS apps.</p>
+        <p className="mt-2 text-[12px] text-muted-foreground">To sign out here, use Sign out in the account menu. That also ends your MDS sign-in in other MDS apps.</p>
       </section>
     </div>
   );
@@ -143,17 +143,17 @@ function MappedDrive() {
   if (!data.data?.enabled) return null;
   const address = API_URL.replace(/\/api\/v1$/, '') + '/dav/';
   return (
-    <section className="mb-6 rounded-lg border border-line bg-panel p-4">
-      <h2 className="mb-1 text-[14px] font-semibold">Mapped drive</h2>
-      <p className="mb-3 text-[13px] text-muted">
+    <section className="mb-6 rounded-xl border bg-card p-4">
+      <h2 className="mb-1 text-[14px] font-medium">Mapped drive</h2>
+      <p className="mb-3 text-[13px] text-muted-foreground">
         Open Drive as a network drive. Windows: File Explorer › This PC › Map network drive. Mac: Finder › Go › Connect to Server. Address: <code className="rounded bg-hover px-1">{address}</code>, user name:{' '}
         <code className="rounded bg-hover px-1">{data.data.login}</code>, password: an app password below (one per device). Files open there without a watermark.
       </p>
       {made && (
-        <div className="mb-3 rounded-md border border-accent/40 bg-accent-soft p-3 text-[13px]">
-          <p className="mb-1 text-[12px] text-accent">The app password is shown only once.</p>
-          <code className="font-mono text-[15px]">{made}</code>
-          <button className="ml-3 text-[12px] text-accent hover:underline" onClick={() => setMade(null)}>
+        <div className="mb-3 rounded-md border border-primary/40 bg-primary-soft p-3 text-[13px]">
+          <p className="mb-1 text-[12px] text-primary">The app password is shown only once.</p>
+          <code className="font-mono text-[16px]">{made}</code>
+          <button className="ml-3 text-[12px] text-primary hover:underline" onClick={() => setMade(null)}>
             Done
           </button>
         </div>
@@ -182,7 +182,7 @@ function MappedDrive() {
           <li key={p.id} className="flex items-center gap-3 py-2 text-[13px]">
             <span className="flex-1">
               {p.name}
-              <span className="block text-[12px] text-muted">Made {when(p.createdAt)} · {p.lastUsedAt ? `used ${when(p.lastUsedAt)}` : 'not used yet'}</span>
+              <span className="block text-[12px] text-muted-foreground">Made {when(p.createdAt)} · {p.lastUsedAt ? `used ${when(p.lastUsedAt)}` : 'not used yet'}</span>
             </span>
             <Button
               variant="ghost"

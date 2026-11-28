@@ -30,7 +30,7 @@ export function AuditLog() {
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[18px] font-semibold tracking-tight">Audit log</h1>
+        <h1 className="text-[24px] leading-tight font-normal">Audit log</h1>
         <Button
           className="ml-auto"
           onClick={() => downloadWithSession(api.auditCsvUrl(filter), 'drive-activity.csv').catch((e) => toast(errText(e), 'error'))}
@@ -39,20 +39,20 @@ export function AuditLog() {
         </Button>
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Event
-          <select value={search.group ?? ''} onChange={(e) => set({ group: e.target.value || undefined })} className="mt-1 block h-9 rounded-md border border-line bg-panel px-2 text-[13px] text-ink">
+          <select value={search.group ?? ''} onChange={(e) => set({ group: e.target.value || undefined })} className="mt-1 block h-9 rounded-xl border border-line bg-card px-2.5 text-[13px] text-ink">
             <option value="">All events</option>
             {groups.map((g) => (
               <option key={g}>{g}</option>
             ))}
           </select>
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           From
           <Input type="date" value={search.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} className="mt-1 w-40" />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           To
           <Input type="date" value={search.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} className="mt-1 w-40" />
         </label>
@@ -63,7 +63,7 @@ export function AuditLog() {
             set({ q: q.trim() || undefined });
           }}
         >
-          <label className="text-[12px] text-muted">
+          <label className="text-[12px] text-muted-foreground">
             Search (person, action or item)
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Press Enter to search" className="mt-1" />
           </label>
@@ -77,7 +77,7 @@ export function AuditLog() {
         {search.to && <FilterChip label={`To ${search.to}`} onClear={() => set({ to: undefined })} />}
         {search.q && <FilterChip label={`“${search.q}”`} onClear={() => set({ q: undefined })} />}
         {Object.values(filter).some(Boolean) && (
-          <button className="text-[12px] text-accent hover:underline" onClick={() => void navigate({ to: '/admin/audit', search: {} as never })}>
+          <button className="text-[12px] text-primary hover:underline" onClick={() => void navigate({ to: '/admin/audit', search: {} as never })}>
             Clear filters
           </button>
         )}

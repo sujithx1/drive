@@ -1,8 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, UserPlus } from 'lucide-react';
+import { Download, Search, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { api, type User } from '../api/drive';
 import { Avatar } from '../components/dialogs';
+import { Badge } from '../components/shadcn/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/shadcn/select';
+import { Switch } from '../components/shadcn/switch';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/shadcn/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/shadcn/tooltip';
 import { PersonPanel } from '../components/admin';
 import { MdsImportDialog } from '../components/people-admin';
 import { Button, Dialog, Input, Spinner, cx, useToast } from '../components/ui';
@@ -34,25 +39,40 @@ export function Admin() {
   const removedCount = (users.data ?? []).filter((u) => u.removedAt).length;
   const rows = (users.data ?? []).filter((u) => (showRemoved || !u.removedAt) && (!f || u.name.toLowerCase().includes(f) || (u.phone ?? '').includes(f)));
 
+  const live = (users.data ?? []).filter((u) => !u.removedAt);
+  const admins = live.filter((u) => u.role === 'admin').length;
+  const off = live.filter((u) => !u.active).length;
+
   return (
-    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[18px] font-semibold tracking-tight">People</h1>
-        <div className="ml-auto flex gap-2">
-          <Input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-44" />
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+      <div className="mb-6 flex flex-wrap items-end gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[24px] leading-tight font-normal">People</h1>
+          <p className="mt-1 font-mono text-[12px] text-muted-foreground tabular">
+            {live.length} {live.length === 1 ? 'person' : 'people'} · {admins} admin{admins === 1 ? '' : 's'} · {off} with access off
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Filter by name or phone" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-56 pl-8" />
+          </div>
           <Button onClick={() => setImporting(true)}>
             <Download size={15} /> Import from MDS
           </Button>
-          <Button onClick={() => setAdding(true)}>
+          <Button variant="primary" onClick={() => setAdding(true)}>
             <UserPlus size={15} /> Add person
           </Button>
         </div>
       </div>
-      <p className="mb-4 max-w-2xl text-[13px] text-muted">
-        Anyone with an active MDS staff account gets in on their first sign-in. Add a phone here to share with someone before they sign in. Turning access off stops them signing in; their files stay.
-      </p>
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-[13px]">
-        <span className="font-medium">Default storage limit per person</span>
+
+      <div className="mb-6 grid gap-4 rounded-xl border bg-card p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div>
+          <h2 className="text-[14px] font-medium">Default storage limit per person</h2>
+          <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-muted-foreground">
+            A limit set for one person in the table wins. Files in the trash count. Anyone with an active MDS staff account gets in on their first sign-in; turning access off stops them signing in, and their files stay.
+          </p>
+        </div>
         <QuotaInput
           key={String(settings.data?.defaultQuotaMb)}
           value={settings.data?.defaultQuotaMb ?? null}
@@ -68,41 +88,60 @@ export function Admin() {
             }
           }}
         />
-        <span className="text-[12px] text-muted">A limit set for one person below wins. Files in the trash count.</span>
       </div>
+
       {users.isLoading ? (
         <Spinner />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-panel">
-          <table className="w-full text-[13px]">
-            <thead className="border-b border-line text-left text-[12px] text-muted">
-              <tr>
-                <th className="px-4 py-2 font-medium">Name</th>
-                <th className="px-4 py-2 font-medium">Phone</th>
-                <th className="px-4 py-2 font-medium">Last sign-in</th>
-                <th className="px-4 py-2 font-medium">Storage</th>
-                <th className="px-4 py-2 font-medium">Role</th>
-                <th className="px-4 py-2 font-medium" title="Mapped drive (WebDAV): files without a watermark">
-                  Mapped drive
-                </th>
-                <th className="px-4 py-2 font-medium">Access</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="overflow-hidden rounded-xl border bg-card p-2">
+          <Table className="text-[13px]">
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-10 pl-5 text-[12px] font-normal text-muted-foreground">Name</TableHead>
+                <TableHead className="h-10 text-[12px] font-normal text-muted-foreground">Phone</TableHead>
+                <TableHead className="h-10 text-[12px] font-normal text-muted-foreground">Last sign-in</TableHead>
+                <TableHead className="h-10 text-[12px] font-normal text-muted-foreground">Storage</TableHead>
+                <TableHead className="h-10 text-[12px] font-normal text-muted-foreground">Role</TableHead>
+                <TableHead className="h-10 text-[12px] font-normal text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger className="cursor-help underline decoration-dotted underline-offset-4">Mapped drive</TooltipTrigger>
+                    <TooltipContent>Open Drive as a network drive (WebDAV). Files open there without a watermark.</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="h-10 pr-5 text-[12px] font-normal text-muted-foreground">Access</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                    No one matches “{filter}”
+                  </TableCell>
+                </TableRow>
+              )}
               {rows.map((u) => (
-                <tr key={u.id} className={cx('border-b border-line last:border-0', !u.active && 'text-muted')}>
-                  <td className="px-4 py-2">
-                    <button className="flex items-center gap-2.5 text-left hover:underline" onClick={() => setPerson(u.id)}>
-                      <Avatar name={u.name} size={26} />
-                      {u.name}
-                      {u.id === me?.id && <span className="text-[12px] text-faint">(you)</span>}
+                <TableRow key={u.id} className={cx('h-14', !u.active && 'text-muted-foreground')}>
+                  <TableCell className="pl-5">
+                    <button className="group flex items-center gap-3 rounded-md text-left" onClick={() => setPerson(u.id)}>
+                      <Avatar name={u.name} size={32} />
+                      <span className="grid leading-tight">
+                        <span className="flex items-center gap-2 font-medium group-hover:underline">
+                          {u.name}
+                          {u.id === me?.id && (
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">
+                              You
+                            </Badge>
+                          )}
+                        </span>
+                        {u.removedAt && <span className="text-[12px] text-muted-foreground">Removed</span>}
+                      </span>
                     </button>
-                  </td>
-                  <td className="px-4 py-2 tabular">{u.phone ?? '—'}</td>
-                  <td className="px-4 py-2 tabular text-muted">{u.lastLoginAt ? when(u.lastLoginAt) : 'Never'}</td>
-                  <td className="px-4 py-2">
+                  </TableCell>
+                  <TableCell className="font-mono text-[12px] text-muted-foreground tabular">{u.phone ?? '—'}</TableCell>
+                  <TableCell className="text-muted-foreground tabular">{u.lastLoginAt ? when(u.lastLoginAt) : 'Never'}</TableCell>
+                  <TableCell>
                     <span className="flex items-center gap-2">
-                      <span className="w-16 text-[12px] text-muted tabular">{bytes(u.usedBytes)}</span>
+                      <span className="w-16 font-mono text-[12px] text-muted-foreground tabular">{bytes(u.usedBytes)}</span>
                       <QuotaInput
                         key={String(u.quotaMb)}
                         value={u.quotaMb}
@@ -111,39 +150,39 @@ export function Admin() {
                         onSave={(mb) => update(u.id, { quotaMb: mb })}
                       />
                     </span>
-                  </td>
-                  <td className="px-4 py-2">
-                    <select
-                      value={u.role}
-                      disabled={u.id === me?.id}
-                      onChange={(e) => update(u.id, { role: e.target.value as 'admin' | 'user' })}
-                      className="h-8 rounded-md border border-line bg-panel px-2 text-[12px] disabled:opacity-60"
-                    >
-                      <option value="user">User</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  </td>
-                  <td className="px-4 py-2">
+                  </TableCell>
+                  <TableCell>
+                    <Select value={u.role} disabled={u.id === me?.id} onValueChange={(v) => update(u.id, { role: v as 'admin' | 'user' })}>
+                      <SelectTrigger size="sm" className="h-8 w-28 text-[12px]" aria-label={`Role of ${u.name}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="user">Member</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
                     <label className="inline-flex cursor-pointer items-center gap-2">
-                      <input type="checkbox" checked={u.webdavEnabled} onChange={(e) => update(u.id, { webdavEnabled: e.target.checked })} className="accent-[var(--accent)]" />
-                      {u.webdavEnabled ? 'On' : 'Off'}
+                      <Switch checked={u.webdavEnabled} onCheckedChange={(v) => update(u.id, { webdavEnabled: v })} aria-label={`Mapped drive for ${u.name}`} />
+                      <span className={cx('text-[12px]', u.webdavEnabled ? 'text-foreground' : 'text-muted-foreground')}>{u.webdavEnabled ? 'On' : 'Off'}</span>
                     </label>
-                  </td>
-                  <td className="px-4 py-2">
+                  </TableCell>
+                  <TableCell className="pr-5">
                     <label className="inline-flex cursor-pointer items-center gap-2">
-                      <input type="checkbox" checked={u.active} disabled={u.id === me?.id} onChange={(e) => update(u.id, { active: e.target.checked })} className="accent-[var(--accent)]" />
-                      {u.active ? 'On' : 'Off'}
+                      <Switch checked={u.active} disabled={u.id === me?.id} onCheckedChange={(v) => update(u.id, { active: v })} aria-label={`Drive access for ${u.name}`} />
+                      <span className={cx('text-[12px]', u.active ? 'text-foreground' : 'text-muted-foreground')}>{u.active ? 'On' : 'Off'}</span>
                     </label>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
       {removedCount > 0 && (
-        <label className="mt-3 inline-flex items-center gap-2 text-[12px] text-muted">
-          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} className="accent-[var(--accent)]" />
+        <label className="mt-3 inline-flex items-center gap-2 text-[12px] text-muted-foreground">
+          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} className="accent-[var(--primary)]" />
           Show {removedCount} removed {removedCount === 1 ? 'person' : 'people'}
         </label>
       )}
@@ -189,17 +228,17 @@ function AddPerson({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-3">
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Mobile number
           <Input autoFocus inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit mobile" className="mt-1" />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Name
           <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1" />
         </label>
-        <label className="text-[12px] text-muted">
+        <label className="text-[12px] text-muted-foreground">
           Role
-          <select value={role} onChange={(e) => setRole(e.target.value as 'user' | 'admin')} className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px] text-ink">
+          <select value={role} onChange={(e) => setRole(e.target.value as 'user' | 'admin')} className="mt-1 h-9 w-full rounded-xl border border-line bg-card px-2.5 text-[13px] text-ink">
             <option value="user">User</option>
             <option value="admin">Admin</option>
           </select>
@@ -228,9 +267,9 @@ function QuotaInput({ value, placeholder, small, onSave }: { value: number | nul
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         placeholder={placeholder}
         aria-label="Storage limit in GB"
-        className={cx('rounded-md border border-line bg-panel px-2 text-right placeholder:text-faint focus:border-accent focus:outline-none', small ? 'h-8 w-20 text-[12px]' : 'h-9 w-24 text-[13px]')}
+        className={cx('rounded-xl border border-line bg-card px-2.5 text-right placeholder:text-faint focus:border-primary focus:outline-none', small ? 'h-8 w-20 text-[12px]' : 'h-9 w-24 text-[13px]')}
       />
-      <span className="text-[12px] text-muted">GB</span>
+      <span className="text-[12px] text-muted-foreground">GB</span>
     </span>
   );
 }

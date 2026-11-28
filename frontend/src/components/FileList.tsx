@@ -1,14 +1,36 @@
-import { ArrowDown, ArrowUp, Check, Download, FolderInput, MoreHorizontal, RotateCcw, Share2, Star, Trash2, Users, X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import type { Item, Role, User } from '../api/drive';
-import { bytes, fullDate, when } from '../lib/format';
-import { useActions } from '../lib/actions';
-import { FileIcon } from './FileIcon';
-import { Button, IconButton, Menu, cx } from './ui';
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
+  FolderInput,
+  Link2,
+  MoreVertical,
+  Pencil,
+  RotateCcw,
+  Star,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import type { Item, Role, User } from "../api/drive";
+import { bytes, fullDate, when } from "../lib/format";
+import { useActions } from "../lib/actions";
+import { FileIcon } from "./FileIcon";
+import { Avatar } from "./dialogs";
+import { IconButton, Menu, cx } from "./ui";
 
-export type Sort = { by: 'name' | 'updatedAt' | 'size'; dir: 1 | -1 };
-export type Layout = 'list' | 'grid';
+export type Sort = { by: "name" | "updatedAt" | "size"; dir: 1 | -1 };
+export type Layout = "list" | "grid";
 
 interface Props {
   items: Item[];
@@ -17,6 +39,7 @@ interface Props {
   trash?: boolean;
   /** Keep the order the server gave (Recent, Trash). */
   fixedOrder?: boolean;
+  /** Kept for callers; the Owner column always shows now, as in Drive. */
   showOwner?: boolean;
   /** Role on the folder on screen (owners of a folder may share what is inside). */
   folderRole?: Role;
@@ -26,28 +49,53 @@ interface Props {
 
 const readSort = (): Sort => {
   try {
-    const s = JSON.parse(localStorage.getItem('drive:sort') ?? '') as Sort;
-    return s.by ? s : { by: 'name', dir: 1 };
+    const s = JSON.parse(localStorage.getItem("drive:sort") ?? "") as Sort;
+    return s.by ? s : { by: "name", dir: 1 };
   } catch {
-    return { by: 'name', dir: 1 };
+    return { by: "name", dir: 1 };
   }
 };
 
-export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, folderRole, showOpened }: Props) {
+/** Columns of a list row: checkbox, name, owner, date, size, more. */
+const listCols =
+  "grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_9rem_6rem_2.5rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_9rem_6rem_10rem]";
+
+/** A touch screen: a tap opens instead of selecting. */
+const coarse = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(pointer: coarse)").matches;
+
+export function FileList({
+  items: raw,
+  layout,
+  trash,
+  fixedOrder,
+  folderRole,
+  showOpened,
+}: Props) {
   const actions = useActions();
-  const meId = useQueryClient().getQueryData<User>(['me'])?.id;
+  const meId = useQueryClient().getQueryData<User>(["me"])?.id;
   const [sort, setSort] = useState<Sort>(readSort);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState(-1);
   const [anchor, setAnchor] = useState(-1);
-  const [menu, setMenu] = useState<{ at: { x: number; y: number }; item: Item } | null>(null);
+  const [menu, setMenu] = useState<{
+    at: { x: number; y: number };
+    item: Item;
+  } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
     if (fixedOrder) return raw;
     return [...raw].sort((a, b) => {
-      if ((a.type === 'folder') !== (b.type === 'folder')) return a.type === 'folder' ? -1 : 1;
-      const v = sort.by === 'name' ? a.name.localeCompare(b.name, undefined, { numeric: true }) : sort.by === 'size' ? a.size - b.size : a.updatedAt.localeCompare(b.updatedAt);
+      if ((a.type === "folder") !== (b.type === "folder"))
+        return a.type === "folder" ? -1 : 1;
+      const v =
+        sort.by === "name"
+          ? a.name.localeCompare(b.name, undefined, { numeric: true })
+          : sort.by === "size"
+            ? a.size - b.size
+            : a.updatedAt.localeCompare(b.updatedAt);
       return v * sort.dir;
     });
   }, [raw, sort, fixedOrder]);
@@ -63,14 +111,18 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
   }, [items]);
 
   const chosen = items.filter((i) => selected.has(i.id));
-  const all = (cap: 'edit' | 'download' | 'share') => chosen.every((i) => !i.caps || i.caps[cap]);
-  const files = useMemo(() => items.filter((i) => i.type === 'file'), [items]);
+  const all = (cap: "edit" | "download" | "share") =>
+    chosen.every((i) => !i.caps || i.caps[cap]);
+  const files = useMemo(() => items.filter((i) => i.type === "file"), [items]);
 
-  const changeSort = (by: Sort['by']) => {
-    const next: Sort = { by, dir: sort.by === by ? (sort.dir === 1 ? -1 : 1) : by === 'name' ? 1 : -1 };
+  const changeSort = (by: Sort["by"]) => {
+    const next: Sort = {
+      by,
+      dir: sort.by === by ? (sort.dir === 1 ? -1 : 1) : by === "name" ? 1 : -1,
+    };
     setSort(next);
     try {
-      localStorage.setItem('drive:sort', JSON.stringify(next));
+      localStorage.setItem("drive:sort", JSON.stringify(next));
     } catch {
       /* ignore */
     }
@@ -92,7 +144,8 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
   };
   const open = (item: Item) => !trash && actions.open(item, files);
 
-  const openMenu = (item: Item, at: { x: number; y: number }) => setMenu({ item, at });
+  const openMenu = (item: Item, at: { x: number; y: number }) =>
+    setMenu({ item, at });
   const menuFromEvent = (e: ReactMouseEvent, item: Item, button = false) => {
     e.preventDefault();
     e.stopPropagation();
@@ -106,220 +159,520 @@ export function FileList({ items: raw, layout, trash, fixedOrder, showOwner, fol
     setFocus(i);
     if (e.shiftKey && anchor >= 0) return selectRange(anchor, i);
     if (e.metaKey || e.ctrlKey) return toggle(i);
-    if (selected.size > 0) return toggle(i); // while selecting, a click adds or removes
+    // Like Drive: on a touch screen a tap opens; with a mouse a click selects and a double-click opens.
+    if (coarse()) return selected.size > 0 ? toggle(i) : open(items[i]!);
+    setSelected(new Set([items[i]!.id]));
+    setAnchor(i);
+  };
+  const onRowDoubleClick = (e: ReactMouseEvent, i: number) => {
+    if (e.shiftKey || e.metaKey || e.ctrlKey || coarse()) return;
     open(items[i]!);
   };
 
   /** Columns in the grid, to move up and down by a row. */
   const columns = () => {
-    const el = box.current?.querySelector<HTMLElement>('[data-card]');
-    if (layout !== 'grid' || !el || !box.current) return 1;
-    return Math.max(1, Math.round(box.current.clientWidth / (el.offsetWidth + 12)));
+    const el = box.current?.querySelector<HTMLElement>("[data-card]");
+    if (layout !== "grid" || !el || !box.current) return 1;
+    return Math.max(
+      1,
+      Math.round(box.current.clientWidth / (el.offsetWidth + 12)),
+    );
   };
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea, [role="menu"]')) return;
+    if (
+      (e.target as HTMLElement | null)?.closest?.(
+        'input, select, textarea, [role="menu"]',
+      )
+    )
+      return;
     const n = items.length;
     if (!n) return;
-    const step = { ArrowDown: columns(), ArrowUp: -columns(), ArrowRight: layout === 'grid' ? 1 : 0, ArrowLeft: layout === 'grid' ? -1 : 0 }[e.key];
+    const step = {
+      ArrowDown: columns(),
+      ArrowUp: -columns(),
+      ArrowRight: layout === "grid" ? 1 : 0,
+      ArrowLeft: layout === "grid" ? -1 : 0,
+    }[e.key];
     if (step !== undefined) {
       if (!step) return;
       e.preventDefault();
-      const next = Math.min(n - 1, Math.max(0, (focus < 0 ? (step > 0 ? -1 : n) : focus) + step));
+      const next = Math.min(
+        n - 1,
+        Math.max(0, (focus < 0 ? (step > 0 ? -1 : n) : focus) + step),
+      );
       setFocus(next);
-      if (e.shiftKey) selectRange(anchor >= 0 ? anchor : focus >= 0 ? focus : next, next);
+      if (e.shiftKey)
+        selectRange(anchor >= 0 ? anchor : focus >= 0 ? focus : next, next);
       else setAnchor(next);
-      box.current?.querySelector<HTMLElement>(`[data-index="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+      box.current
+        ?.querySelector<HTMLElement>(`[data-index="${next}"]`)
+        ?.scrollIntoView({ block: "nearest" });
       return;
     }
     const current = items[focus];
-    if (e.key === 'Enter' && current) return void (e.preventDefault(), open(current));
-    if (e.key === ' ' && focus >= 0) return void (e.preventDefault(), toggle(focus));
-    if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey)) return void (e.preventDefault(), setSelected(new Set(items.map((i) => i.id))));
-    if (e.key === 'Escape') return setSelected(new Set());
-    if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (e.key === "Enter" && current)
+      return void (e.preventDefault(), open(current));
+    if (e.key === " " && focus >= 0)
+      return void (e.preventDefault(), toggle(focus));
+    if ((e.key === "a" || e.key === "A") && (e.metaKey || e.ctrlKey))
+      return void (
+        e.preventDefault(),
+        setSelected(new Set(items.map((i) => i.id)))
+      );
+    if (e.key === "Escape") return setSelected(new Set());
+    if (e.key === "Delete" || e.key === "Backspace") {
       const target = chosen.length ? chosen : current ? [current] : [];
-      if (target.length && !trash && target.every((i) => !i.caps || i.caps.edit)) actions.ask({ kind: 'trash', items: target });
+      if (
+        target.length &&
+        !trash &&
+        target.every((i) => !i.caps || i.caps.edit)
+      )
+        actions.ask({ kind: "trash", items: target });
       return;
     }
-    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+    if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
       e.preventDefault();
       if (!current) return;
-      const r = box.current?.querySelector(`[data-index="${focus}"]`)?.getBoundingClientRect();
-      openMenu(current, r ? { x: r.left + 40, y: r.bottom } : { x: 100, y: 100 });
+      const r = box.current
+        ?.querySelector(`[data-index="${focus}"]`)
+        ?.getBoundingClientRect();
+      openMenu(
+        current,
+        r ? { x: r.left + 40, y: r.bottom } : { x: 100, y: 100 },
+      );
     }
   };
 
   const bar = chosen.length > 0 && (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2 py-1.5">
-      <IconButton label="Clear selection" onClick={() => setSelected(new Set())}>
-        <X size={16} />
-      </IconButton>
-      <span className="mr-2 text-[13px] font-medium text-accent">{chosen.length} selected</span>
-      {trash ? (
-        <>
-          <Button variant="ghost" onClick={() => actions.restore(chosen)}>
-            <RotateCcw size={15} /> Restore
-          </Button>
-          <Button variant="ghost" className="text-danger" onClick={() => actions.ask({ kind: 'delete', items: chosen })}>
-            <Trash2 size={15} /> Delete forever
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button variant="ghost" onClick={() => actions.download(chosen)} disabled={chosen.every((i) => i.type === 'link') || !all('download')} title={!all('download') ? 'Not allowed by policy for some of these' : undefined}>
-            <Download size={15} /> <span className="hidden sm:inline">Download</span>
-          </Button>
-          <Button variant="ghost" onClick={() => actions.ask({ kind: 'share', items: chosen })} disabled={!all('share')} title={!all('share') ? 'You may not share some of these' : undefined}>
-            <Share2 size={15} /> <span className="hidden sm:inline">Share</span>
-          </Button>
-          <Button variant="ghost" onClick={() => actions.ask({ kind: 'move', items: chosen })} disabled={!all('edit')}>
-            <FolderInput size={15} /> <span className="hidden sm:inline">Move</span>
-          </Button>
-          <Button variant="ghost" className="text-danger" onClick={() => actions.ask({ kind: 'trash', items: chosen })} disabled={!all('edit')}>
-            <Trash2 size={15} /> <span className="hidden sm:inline">Trash</span>
-          </Button>
-        </>
-      )}
+    <div className="sticky top-0 z-10 flex h-12 items-center bg-card">
+      <div className="flex h-10 min-w-0 flex-1 items-center gap-0.5 rounded-full bg-muted pr-2 pl-1">
+        <IconButton
+          label="Clear selection"
+          className="size-9"
+          onClick={() => setSelected(new Set())}
+        >
+          <X size={20} />
+        </IconButton>
+        <span className="mr-3 ml-1 text-[14px] whitespace-nowrap">
+          {chosen.length} selected
+        </span>
+        {trash ? (
+          <>
+            <IconButton
+              label="Restore"
+              className="size-9"
+              onClick={() => actions.restore(chosen)}
+            >
+              <RotateCcw size={19} />
+            </IconButton>
+            <IconButton
+              label="Delete forever"
+              className="size-9"
+              onClick={() => actions.ask({ kind: "delete", items: chosen })}
+            >
+              <Trash2 size={19} />
+            </IconButton>
+          </>
+        ) : (
+          <>
+            <IconButton
+              label={
+                !all("share") ? "You may not share some of these" : "Share"
+              }
+              className="size-9"
+              onClick={() => actions.ask({ kind: "share", items: chosen })}
+              disabled={!all("share")}
+            >
+              <UserPlus size={19} />
+            </IconButton>
+            <IconButton
+              label={
+                !all("download")
+                  ? "Not allowed by policy for some of these"
+                  : "Download"
+              }
+              className="size-9"
+              onClick={() => actions.download(chosen)}
+              disabled={
+                chosen.every((i) => i.type === "link") || !all("download")
+              }
+            >
+              <Download size={19} />
+            </IconButton>
+            <IconButton
+              label="Move"
+              className="size-9"
+              onClick={() => actions.ask({ kind: "move", items: chosen })}
+              disabled={!all("edit")}
+            >
+              <FolderInput size={19} />
+            </IconButton>
+            <IconButton
+              label="Move to trash"
+              className="size-9"
+              onClick={() => actions.ask({ kind: "trash", items: chosen })}
+              disabled={!all("edit")}
+            >
+              <Trash2 size={19} />
+            </IconButton>
+            {chosen.length === 1 && (
+              <IconButton
+                label="Copy link"
+                className="size-9"
+                onClick={() => actions.copyLink(chosen[0]!)}
+              >
+                <Link2 size={19} />
+              </IconButton>
+            )}
+          </>
+        )}
+        {chosen.length === 1 && (
+          <IconButton
+            label="More actions"
+            className="size-9"
+            onClick={(e) => menuFromEvent(e, chosen[0]!, true)}
+          >
+            <MoreVertical size={19} />
+          </IconButton>
+        )}
+      </div>
     </div>
   );
 
-  const date = (i: Item) => (trash ? i.trashedAt! : showOpened && i.openedAt ? i.openedAt : i.updatedAt);
-  const checkbox = (i: number, className?: string) => {
-    const on = selected.has(items[i]!.id);
-    return (
-      <button
-        role="checkbox"
-        aria-checked={on}
-        aria-label={`Select ${items[i]!.name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (e.shiftKey && anchor >= 0) selectRange(anchor, i);
-          else toggle(i);
-        }}
-        className={cx(
-          'flex size-[18px] shrink-0 items-center justify-center rounded border transition-opacity',
-          on ? 'border-accent bg-accent text-accent-ink' : 'border-faint bg-panel opacity-0 group-hover:opacity-100 focus:opacity-100',
-          selected.size > 0 && 'opacity-100',
-          className,
-        )}
-      >
-        {on && <Check size={12} strokeWidth={3} />}
-      </button>
-    );
-  };
+  const date = (i: Item) =>
+    trash ? i.trashedAt! : showOpened && i.openedAt ? i.openedAt : i.updatedAt;
+  const owner = (i: Item) => (i.ownerId === meId ? "me" : i.ownerName);
 
   return (
-    <div ref={box} tabIndex={0} onKeyDown={onKey} className="flex flex-col gap-3 outline-none" aria-label="Files">
+    <div
+      ref={box}
+      tabIndex={0}
+      onKeyDown={onKey}
+      className="flex flex-col outline-none"
+      aria-label="Files"
+    >
       {bar}
-      {layout === 'list' ? (
-        <div className="overflow-hidden rounded-lg border border-line bg-panel">
-          <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto_2.5rem] items-center gap-3 border-b border-line px-3 py-2 text-[12px] font-medium text-muted sm:grid-cols-[1.5rem_minmax(0,1fr)_9rem_7rem_5.5rem_2.5rem]">
-            <button
-              role="checkbox"
-              aria-checked={chosen.length === items.length && items.length > 0}
-              aria-label="Select all"
-              onClick={() => setSelected(chosen.length === items.length ? new Set() : new Set(items.map((i) => i.id)))}
-              className={cx('flex size-[18px] items-center justify-center rounded border', chosen.length && chosen.length === items.length ? 'border-accent bg-accent text-accent-ink' : 'border-faint')}
-            >
-              {chosen.length > 0 && <Check size={12} strokeWidth={3} />}
-            </button>
-            <SortHead label="Name" by="name" sort={sort} onSort={changeSort} disabled={fixedOrder} />
-            <span className="hidden sm:block">{trash ? 'Was in' : showOwner ? 'Owner' : ''}</span>
-            <SortHead label={trash ? 'Trashed' : showOpened ? 'Last opened' : 'Modified'} by="updatedAt" sort={sort} onSort={changeSort} disabled={fixedOrder} />
-            <span className="hidden justify-end sm:flex">
-              <SortHead label="Size" by="size" sort={sort} onSort={changeSort} disabled={fixedOrder} />
-            </span>
+      {layout === "list" ? (
+        <div role="table">
+          <div
+            role="row"
+            className={cx(
+              listCols,
+              "h-12 border-b pr-2 pl-4 text-[14px] font-medium text-foreground max-sm:hidden",
+            )}
+          >
+            <SortHead
+              label="Name"
+              by="name"
+              sort={sort}
+              onSort={changeSort}
+              disabled={fixedOrder}
+            />
+            <span>{trash ? "Original location" : "Owner"}</span>
+            <SortHead
+              label={
+                trash
+                  ? "Date trashed"
+                  : showOpened
+                    ? "Last opened by me"
+                    : "Date modified"
+              }
+              by="updatedAt"
+              sort={sort}
+              onSort={changeSort}
+              disabled={fixedOrder}
+            />
+            <SortHead
+              label="File size"
+              by="size"
+              sort={sort}
+              onSort={changeSort}
+              disabled={fixedOrder}
+            />
             <span />
           </div>
           <ul>
-            {items.map((item, i) => (
-              <li
-                key={item.id}
-                data-index={i}
-                onClick={(e) => onRowClick(e, i)}
-                onContextMenu={(e) => menuFromEvent(e, item)}
-                className={cx(
-                  'group grid grid-cols-[1.5rem_minmax(0,1fr)_auto_2.5rem] items-center gap-3 border-b border-line px-3 py-2 last:border-0 sm:grid-cols-[1.5rem_minmax(0,1fr)_9rem_7rem_5.5rem_2.5rem]',
-                  selected.has(item.id) ? 'bg-accent-soft' : 'hover:bg-hover',
-                  focus === i && 'shadow-[inset_2px_0_0_var(--accent)]',
-                  !trash && 'cursor-pointer',
-                )}
-              >
-                {checkbox(i)}
-                <span className="flex min-w-0 items-center gap-3">
-                  <FileIcon item={item} />
-                  <span className="truncate text-[13.5px]">{item.name}</span>
-                  {item.shared && <Users size={13} className="shrink-0 text-faint" aria-label="Shared" />}
-                  {item.starred && <Star size={13} className="shrink-0 fill-current text-[#c99a2e]" aria-label="Starred" />}
-                  <ScanChip status={item.scanStatus} />
-                </span>
-                <span className="hidden truncate text-[13px] text-muted sm:block">{trash ? item.parentName : showOwner ? (item.ownerId === meId ? 'me' : item.ownerName) : ''}</span>
-                <span className="text-[13px] text-muted tabular" title={fullDate(date(item))}>
-                  {when(date(item))}
-                </span>
-                <span className="hidden text-right text-[13px] text-muted tabular sm:block">{item.type === 'file' ? bytes(item.size) : '—'}</span>
-                <IconButton label="More actions" onClick={(e) => menuFromEvent(e, item, true)} className="opacity-60 group-hover:opacity-100">
-                  <MoreHorizontal size={16} />
-                </IconButton>
-              </li>
-            ))}
+            {items.map((item, i) => {
+              const on = selected.has(item.id);
+              return (
+                <li
+                  key={item.id}
+                  role="row"
+                  aria-selected={on}
+                  data-index={i}
+                  onClick={(e) => onRowClick(e, i)}
+                  onDoubleClick={(e) => onRowDoubleClick(e, i)}
+                  onContextMenu={(e) => menuFromEvent(e, item)}
+                  className={cx(
+                    listCols,
+                    "group h-12 border-b pr-2 pl-4 select-none max-sm:h-16",
+                    on
+                      ? "bg-primary-soft text-primary-soft-foreground"
+                      : "hover:bg-accent",
+                    focus === i &&
+                      !on &&
+                      "outline-2 -outline-offset-2 outline-primary",
+                    !trash && "cursor-default",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-4">
+                    <FileIcon item={item} size={20} />
+                    <span className="grid min-w-0">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[14px] font-medium">
+                          {item.name}
+                        </span>
+                        {item.shared && (
+                          <Users
+                            size={14}
+                            className="shrink-0 opacity-60"
+                            aria-label="Shared"
+                          />
+                        )}
+                        {item.starred && (
+                          <Star
+                            size={14}
+                            className="shrink-0 fill-current opacity-60"
+                            aria-label="Starred"
+                          />
+                        )}
+                        <ScanChip status={item.scanStatus} />
+                      </span>
+                      <span className="truncate text-[12px] text-muted-foreground tabular sm:hidden">
+                        {trash ? "Trashed" : showOpened ? "Opened" : "Modified"}{" "}
+                        {when(date(item))}
+                        {item.type === "file" && ` · ${bytes(item.size)}`}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex min-w-0 items-center gap-2 text-[14px] text-muted-foreground max-sm:hidden">
+                    {trash ? (
+                      <span className="truncate">{item.parentName}</span>
+                    ) : (
+                      <>
+                        <Avatar name={item.ownerName} size={24} />
+                        <span className="truncate">{owner(item)}</span>
+                      </>
+                    )}
+                  </span>
+                  <span
+                    className="text-[14px] text-muted-foreground tabular max-sm:hidden"
+                    title={fullDate(date(item))}
+                  >
+                    {when(date(item))}
+                  </span>
+                  <span className="text-[14px] text-muted-foreground tabular max-sm:hidden">
+                    {item.type === "file" ? bytes(item.size) : "—"}
+                  </span>
+                  <span className="flex items-center justify-end">
+                    {!trash && (
+                      <span className="mr-1 hidden items-center lg:group-hover:flex">
+                        {(!item.caps || item.caps.share) && (
+                          <IconButton
+                            label="Share"
+                            className="size-8"
+                            onClick={(e) => (
+                              e.stopPropagation(),
+                              actions.ask({ kind: "share", items: [item] })
+                            )}
+                          >
+                            <UserPlus size={18} />
+                          </IconButton>
+                        )}
+                        {item.type !== "link" &&
+                          (!item.caps || item.caps.download) && (
+                            <IconButton
+                              label="Download"
+                              className="size-8"
+                              onClick={(e) => (
+                                e.stopPropagation(),
+                                actions.download([item])
+                              )}
+                            >
+                              <Download size={18} />
+                            </IconButton>
+                          )}
+                        {(!item.caps || item.caps.edit) && (
+                          <IconButton
+                            label="Rename"
+                            className="size-8"
+                            onClick={(e) => (
+                              e.stopPropagation(),
+                              actions.ask({ kind: "rename", item })
+                            )}
+                          >
+                            <Pencil size={18} />
+                          </IconButton>
+                        )}
+                        <IconButton
+                          label={
+                            item.starred
+                              ? "Remove from Starred"
+                              : "Add to Starred"
+                          }
+                          className="size-8"
+                          onClick={(e) => (
+                            e.stopPropagation(),
+                            actions.star([item], !item.starred)
+                          )}
+                        >
+                          <Star
+                            size={18}
+                            className={item.starred ? "fill-current" : ""}
+                          />
+                        </IconButton>
+                      </span>
+                    )}
+                    <IconButton
+                      label="More actions"
+                      className="size-8"
+                      onClick={(e) => menuFromEvent(e, item, true)}
+                    >
+                      <MoreVertical size={18} />
+                    </IconButton>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
-          {items.map((item, i) => (
-            <div
-              key={item.id}
-              data-card
-              data-index={i}
-              onClick={(e) => onRowClick(e, i)}
-              onContextMenu={(e) => menuFromEvent(e, item)}
-              className={cx(
-                'group relative flex flex-col overflow-hidden rounded-lg border bg-panel transition-colors',
-                item.type === 'folder' && 'self-start',
-                selected.has(item.id) ? 'border-accent bg-accent-soft' : 'border-line hover:border-faint',
-                focus === i && 'ring-2 ring-accent',
-                !trash && 'cursor-pointer',
-              )}
-            >
-              {item.type !== 'folder' && (
-                <div className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-line bg-hover">
-                  {item.previewUrl ? <img src={item.previewUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : <FileIcon item={item} size={36} />}
+        <div className="flex flex-col gap-4 pt-2">
+          {(() => {
+            const card = (item: Item, i: number) => {
+              const on = selected.has(item.id);
+              return (
+                <div
+                  key={item.id}
+                  data-card
+                  data-index={i}
+                  onClick={(e) => onRowClick(e, i)}
+                  onDoubleClick={(e) => onRowDoubleClick(e, i)}
+                  onContextMenu={(e) => menuFromEvent(e, item)}
+                  className={cx(
+                    "group relative flex flex-col rounded-xl select-none transition-colors",
+                    item.type === "folder" ? "self-start" : "px-1 pb-1",
+                    on
+                      ? "bg-primary-soft text-primary-soft-foreground"
+                      : "bg-muted hover:bg-[var(--muted-hover)]",
+                    focus === i &&
+                      !on &&
+                      "outline-2 outline-offset-2 outline-primary",
+                  )}
+                >
+                  <div
+                    className={cx(
+                      "flex items-center gap-3",
+                      item.type === "folder"
+                        ? "h-12 pr-1 pl-4"
+                        : "h-12 pr-0 pl-3",
+                    )}
+                  >
+                    <FileIcon item={item} size={20} />
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                      {item.name}
+                    </span>
+                    <ScanChip status={item.scanStatus} />
+                    <IconButton
+                      label="More actions"
+                      className="size-8"
+                      onClick={(e) => menuFromEvent(e, item, true)}
+                    >
+                      <MoreVertical size={18} />
+                    </IconButton>
+                  </div>
+                  {item.type !== "folder" && (
+                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-card">
+                      {item.previewUrl ? (
+                        <img
+                          src={item.previewUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <FileIcon item={item} size={64} />
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-              <div className="flex items-center gap-2 px-2.5 py-2">
-                <FileIcon item={item} size={16} />
-                <span className="min-w-0 flex-1 truncate text-[13px]">{item.name}</span>
-                <ScanChip status={item.scanStatus} />
-                <IconButton label="More actions" className="-mr-1 size-7 opacity-60 group-hover:opacity-100" onClick={(e) => menuFromEvent(e, item, true)}>
-                  <MoreHorizontal size={15} />
-                </IconButton>
+              );
+            };
+            const indexed = items.map((item, i) => ({ item, i }));
+            const folders = indexed.filter((x) => x.item.type === "folder");
+            const rest = indexed.filter((x) => x.item.type !== "folder");
+            const grid = (xs: typeof indexed) => (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-4">
+                {xs.map((x) => card(x.item, x.i))}
               </div>
-              {checkbox(i, 'absolute top-2 left-2 shadow-sm')}
-            </div>
-          ))}
+            );
+            if (!folders.length || !rest.length) return grid(indexed);
+            return (
+              <>
+                <h3 className="font-display text-[14px] font-medium">
+                  Folders
+                </h3>
+                {grid(folders)}
+                <h3 className="mt-2 font-display text-[14px] font-medium">
+                  Files
+                </h3>
+                {grid(rest)}
+              </>
+            );
+          })()}
         </div>
       )}
-      {menu && <Menu at={menu.at} items={actions.menuFor(menu.item, { trash, folderRole })} onClose={() => setMenu(null)} />}
+      {menu && (
+        <Menu
+          at={menu.at}
+          items={actions.menuFor(menu.item, { trash, folderRole })}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
 
-function SortHead({ label, by, sort, onSort, disabled }: { label: string; by: Sort['by']; sort: Sort; onSort: (b: Sort['by']) => void; disabled?: boolean }) {
+function SortHead({
+  label,
+  by,
+  sort,
+  onSort,
+  disabled,
+}: {
+  label: string;
+  by: Sort["by"];
+  sort: Sort;
+  onSort: (b: Sort["by"]) => void;
+  disabled?: boolean;
+}) {
   if (disabled) return <span>{label}</span>;
   const active = sort.by === by;
   return (
-    <button onClick={() => onSort(by)} className={cx('inline-flex items-center gap-1 text-left hover:text-ink', active && 'text-ink')}>
+    <button
+      onClick={() => onSort(by)}
+      className={cx(
+        "inline-flex items-center gap-1 text-left hover:text-ink",
+        active && "text-ink",
+      )}
+    >
       {label}
-      {active && (sort.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+      {active &&
+        (sort.dir === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
     </button>
   );
 }
 
 /** Virus scan state, shown only when it matters. */
-export function ScanChip({ status }: { status?: Item['scanStatus'] }) {
-  if (status === 'infected') return <span className="shrink-0 rounded bg-danger-soft px-1.5 py-0.5 text-[11px] font-medium text-danger">Blocked</span>;
-  if (status === 'pending') return <span className="shrink-0 text-[11px] text-faint">Scanning…</span>;
+export function ScanChip({ status }: { status?: Item["scanStatus"] }) {
+  if (status === "infected")
+    return (
+      <span className="shrink-0 rounded bg-danger-soft px-1.5 py-0.5 text-[12px] font-medium text-danger">
+        Blocked
+      </span>
+    );
+  if (status === "pending")
+    return <span className="shrink-0 text-[12px] text-faint">Scanning…</span>;
   return null;
 }

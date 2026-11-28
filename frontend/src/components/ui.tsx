@@ -1,79 +1,89 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { CircleAlert, Eye, Loader2, Lock, Smartphone, Stamp as StampIcon } from 'lucide-react';
+import { Button as UiButton } from '@/components/shadcn/button';
+import { Dialog as UiDialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog';
+import { Input as UiInput } from '@/components/shadcn/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/shadcn/tooltip';
+import { cn } from '@/lib/utils';
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+/** Joins class names; later Tailwind classes win over earlier ones. */
+const cx = cn;
 
-type Variant = 'primary' | 'outline' | 'ghost' | 'danger';
-const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink hover:opacity-90',
-  outline: 'border border-line bg-panel text-ink hover:bg-hover',
-  ghost: 'text-ink hover:bg-hover',
-  danger: 'bg-danger text-white hover:opacity-90',
+/**
+ * The protection stamp: one look for every "this file is guarded" state (watermarked, view only,
+ * encrypted vault, personal device). Outlined and mono, like an office rubber stamp.
+ */
+type StampKind = 'watermarked' | 'view-only' | 'encrypted' | 'personal';
+const stampIcons: Record<StampKind, ReactNode> = {
+  watermarked: <StampIcon size={12} strokeWidth={1.75} />,
+  'view-only': <Eye size={12} strokeWidth={1.75} />,
+  encrypted: <Lock size={12} strokeWidth={1.75} />,
+  personal: <Smartphone size={12} strokeWidth={1.75} />,
 };
-
-export function Button({ variant = 'outline', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+export function Stamp({ kind, children, title, onDark }: { kind: StampKind; children: ReactNode; title?: string; onDark?: boolean }) {
   return (
-    <button
-      {...p}
+    <span
+      title={title}
       className={cx(
-        'inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50',
-        variants[variant],
-        className,
+        'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap',
+        onDark ? 'bg-white/12 text-white/85' : 'bg-muted text-muted-foreground',
       )}
-    />
+    >
+      {stampIcons[kind]}
+      {children}
+    </span>
   );
 }
 
+type Variant = 'primary' | 'outline' | 'ghost' | 'danger';
+const shadcnVariant = { primary: 'default', outline: 'outline', ghost: 'ghost', danger: 'destructive' } as const;
+
+/** Material 3 buttons with the variant names the screens already use: filled, outlined (blue text), text, danger. */
+const variantClass: Record<Variant, string> = {
+  primary: 'hover:shadow-elev1',
+  outline: 'border-faint bg-transparent text-primary shadow-none hover:bg-primary/8 hover:text-primary dark:bg-transparent dark:border-faint',
+  ghost: '',
+  danger: '',
+};
+export function Button({ variant = 'outline', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <UiButton variant={shadcnVariant[variant]} className={cn('h-10 rounded-full px-6 font-display text-[14px] font-medium has-[>svg]:px-5', variantClass[variant], className)} {...p} />;
+}
+
+/** A square icon button with a tooltip naming what it does. */
 export function IconButton({ label, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button
-      aria-label={label}
-      title={label}
-      {...p}
-      className={cx('inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40', className)}
-    />
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <UiButton variant="ghost" size="icon-sm" aria-label={label} className={cn('rounded-full text-muted-foreground hover:text-foreground', className)} {...p} />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <span className={cx('inline-block size-4 animate-spin rounded-full border-2 border-line border-t-accent', className)} aria-label="Loading" />;
+  return <Loader2 className={cn('size-4 animate-spin text-muted-foreground', className)} aria-label="Loading" />;
 }
 
-export function Input(p: React.ComponentProps<'input'>) {
-  return (
-    <input
-      {...p}
-      className={cx(
-        'h-9 w-full rounded-md border border-line bg-panel px-3 text-[13px] text-ink placeholder:text-faint focus:border-accent focus:outline-none',
-        p.className,
-      )}
-    />
-  );
+export function Input({ className, ...p }: React.ComponentProps<'input'>) {
+  return <UiInput className={cn('h-10 rounded-xl text-[13px] md:text-[13px]', className)} {...p} />;
 }
 
 // ---------- dialog ----------
 
+/** A modal with a title, body and optional footer of buttons (shadcn/ui Dialog underneath). */
 export function Dialog({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label={title} className={cx('w-full rounded-lg border border-line bg-panel shadow-xl', wide ? 'max-w-lg' : 'max-w-sm')}>
-        <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          <IconButton label="Close" onClick={onClose} className="-mr-2">
-            <X size={16} />
-          </IconButton>
-        </div>
-        <div className="px-5 pb-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <UiDialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className={cn('gap-0 rounded-[28px] border-0 bg-popover p-0 shadow-pop', wide ? 'sm:max-w-lg' : 'sm:max-w-sm')} aria-describedby={undefined}>
+        <DialogHeader className="px-6 pt-6 pb-4">
+          <DialogTitle className="font-display text-[24px] leading-tight font-normal">{title}</DialogTitle>
+        </DialogHeader>
+        <div className="px-6 pb-6">{children}</div>
+        {footer && <DialogFooter className="px-6 pt-2 pb-6">{footer}</DialogFooter>}
+      </DialogContent>
+    </UiDialog>
   );
 }
 
@@ -121,10 +131,10 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
     };
   }, [onClose]);
   return createPortal(
-    <div ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} className="fixed z-50 min-w-48 rounded-md border border-line bg-panel py-1 shadow-lg">
+    <div ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} className="fixed z-50 min-w-56 animate-in rounded-lg bg-popover py-2 text-popover-foreground shadow-pop fade-in-0 zoom-in-95">
       {items.map((it, i) =>
         it === 'sep' ? (
-          <div key={i} className="my-1 border-t border-line" />
+          <div key={i} className="my-2 h-px bg-border" />
         ) : (
           <button
             key={i}
@@ -136,11 +146,11 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
               it.onSelect();
             }}
             className={cx(
-              'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] hover:bg-hover focus:bg-hover focus:outline-none disabled:opacity-40',
-              it.danger ? 'text-danger' : 'text-ink',
+              'flex h-8 w-full items-center gap-4 px-4 text-left text-[14px] outline-none select-none hover:bg-accent focus:bg-accent disabled:pointer-events-none disabled:opacity-40',
+              it.danger ? 'text-destructive hover:bg-destructive/10 focus:bg-destructive/10' : 'text-popover-foreground',
             )}
           >
-            <span className="flex w-4 justify-center text-muted">{it.icon}</span>
+            <span className={cx('flex w-5 justify-center [&>svg]:size-[18px]', it.danger ? 'text-destructive' : 'text-muted-foreground')}>{it.icon}</span>
             {it.label}
           </button>
         ),
@@ -165,9 +175,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
+      <div className="pointer-events-none fixed bottom-24 left-4 z-[60] flex flex-col items-start gap-2 md:bottom-6 md:left-6">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className={cx('rounded-md px-4 py-2 text-[13px] shadow-lg', t.kind === 'error' ? 'bg-danger text-white' : 'bg-ink text-bg')}>
+          <div
+            key={t.id}
+            role="status"
+            className="flex min-h-12 max-w-[min(90vw,36rem)] animate-in items-center gap-3 rounded-lg bg-[#303030] px-4 py-3 text-[14px] text-[#f2f2f2] shadow-pop fade-in-0 slide-in-from-bottom-2 dark:bg-[#e3e3e3] dark:text-[#303030]"
+          >
+            {t.kind === 'error' && <CircleAlert size={18} className="shrink-0 text-[#f2b8b5] dark:text-[#b3261e]" />}
             {t.msg}
           </div>
         ))}

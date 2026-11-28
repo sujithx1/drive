@@ -60,27 +60,27 @@ export function Help() {
   return (
     <div className="mx-auto flex max-w-5xl gap-10 px-3 py-6 sm:px-6">
       <nav className="sticky top-6 hidden w-48 shrink-0 self-start text-[13px] md:block" aria-label="On this page">
-        <p className="mb-2 text-[12px] font-medium text-muted">On this page</p>
+        <p className="mb-2 text-[12px] font-medium text-muted-foreground">On this page</p>
         {[...sections, { id: 'keys', title: 'Keyboard shortcuts' }].map((s) => (
-          <a key={s.id} href={`#${s.id}`} className="block rounded px-2 py-1 text-muted hover:bg-hover hover:text-ink">
+          <a key={s.id} href={`#${s.id}`} className="block rounded px-2 py-1 text-muted-foreground hover:bg-hover hover:text-ink">
             {s.title}
           </a>
         ))}
       </nav>
       <article className="min-w-0 flex-1">
-        <h1 className="mb-6 text-[20px] font-semibold tracking-tight">Using Drive</h1>
+        <h1 className="mb-6 text-[24px] leading-tight font-normal">Using Drive</h1>
         {sections.map((s) => (
           <section key={s.id} id={s.id} className="mb-8 scroll-mt-6">
-            <h2 className="mb-2 text-[15px] font-semibold">{s.title}</h2>
+            <h2 className="mb-2 text-[16px] font-medium">{s.title}</h2>
             {s.body.map((p, i) => (
-              <p key={i} className="mb-2 max-w-prose text-[14px] leading-relaxed text-muted">
+              <p key={i} className="mb-2 max-w-prose text-[14px] leading-relaxed text-muted-foreground">
                 {p}
               </p>
             ))}
           </section>
         ))}
         <section id="keys" className="mb-8 scroll-mt-6">
-          <h2 className="mb-2 text-[15px] font-semibold">Keyboard shortcuts</h2>
+          <h2 className="mb-2 text-[16px] font-medium">Keyboard shortcuts</h2>
           <div className="max-w-xl">
             <ShortcutsTable />
           </div>

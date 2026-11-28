@@ -116,7 +116,7 @@ export function DocEditor({ id }: { id: string }) {
       {editor && canEdit && <Toolbar editor={editor} />}
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto py-6 print:overflow-visible print:py-0">
-          <div className="print-area relative mx-auto min-h-[calc(100%-1rem)] w-full max-w-[850px] bg-panel px-6 py-10 shadow-sm ring-1 ring-line sm:px-16 print:max-w-none print:shadow-none print:ring-0">
+          <div className="print-area relative mx-auto min-h-[calc(100%-1rem)] w-full max-w-[850px] bg-popover px-6 py-10 shadow-pop ring-1 ring-line sm:rounded-lg sm:px-16 print:max-w-none print:shadow-none print:ring-0">
             {preview ? (
               <ReadOnlyDoc data={preview.data} />
             ) : (
@@ -146,7 +146,7 @@ export function DocEditor({ id }: { id: string }) {
         )}
       </div>
       {preview && (
-        <div className="flex items-center gap-3 border-t border-line bg-accent-soft px-4 py-2 text-[13px] text-accent print:hidden">
+        <div className="flex items-center gap-3 border-t border-line bg-primary-soft px-4 py-2 text-[13px] text-primary print:hidden">
           <span className="flex-1">Looking at “{preview.name}”. This is not the current document.</span>
           <Button variant="outline" className="h-8" onClick={() => setPreview(null)}>
             Back to current
@@ -191,7 +191,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   const c = () => editor.chain().focus();
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-line bg-panel px-2 py-1 print:hidden" role="toolbar" aria-label="Formatting">
+    <div className="mx-2 mb-2 flex shrink-0 flex-wrap items-center gap-0.5 rounded-3xl bg-secondary px-3 py-1 sm:mx-4 print:hidden" role="toolbar" aria-label="Formatting">
       <Tb label="Undo (Ctrl Z)" onClick={() => c().undo().run()} disabled={!s.canUndo}>
         <Undo2 size={16} />
       </Tb>
@@ -207,7 +207,7 @@ function Toolbar({ editor }: { editor: Editor }) {
           if (l === 0) c().setParagraph().run();
           else c().setHeading({ level: l }).run();
         }}
-        className="h-8 rounded-md border border-line bg-panel px-1.5 text-[13px]"
+        className="h-8 rounded-lg border border-line bg-card px-1.5 text-[13px]"
       >
         <option value="0">Normal text</option>
         <option value="1">Heading 1</option>
@@ -375,7 +375,7 @@ function Tb({ label, active, disabled, onClick, children }: { label: string; act
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={cx('inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink disabled:opacity-40', active && 'bg-accent-soft text-accent')}
+      className={cx('inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-ink disabled:opacity-40', active && 'bg-primary-soft text-primary')}
     >
       {children}
     </button>

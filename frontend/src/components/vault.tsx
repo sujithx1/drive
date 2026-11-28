@@ -50,7 +50,7 @@ export function MakeVaultDialog({ item, onClose }: { item: Item; onClose: () => 
         </>
       }
     >
-      <ul className="mb-4 list-disc space-y-1 pl-5 text-[13px] text-muted">
+      <ul className="mb-4 list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
         <li>Files are locked and unlocked in your browser. The server keeps only scrambled data.</li>
         <li>
           <strong className="font-medium text-danger">A lost passphrase means lost files.</strong> Nobody, not even an admin, can open them without it.
@@ -58,25 +58,25 @@ export function MakeVaultDialog({ item, onClose }: { item: Item; onClose: () => 
         <li>Everyone who uses the vault types the same passphrase. Give it to them yourself, not in the same message as the share.</li>
         <li>Vaults hold uploaded files only (up to 500 MB each): no folders or links, no moving in or out, no preview on the server, no virus scan, no external links, no mapped drive.</li>
       </ul>
-      <label className="mb-3 block text-[12px] text-muted">
+      <label className="mb-3 block text-[12px] text-muted-foreground">
         Passphrase (at least 12 characters; four or five random words work well)
         <Input autoFocus type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1" autoComplete="new-password" />
       </label>
       <div className="mb-3 flex items-center gap-2">
         <div className="flex h-1.5 flex-1 gap-1">
           {[0, 1, 2].map((i) => (
-            <span key={i} className={cx('flex-1 rounded-full', strength.score > i ? (strength.score === 1 ? 'bg-[#c99a2e]' : 'bg-accent') : 'bg-hover')} />
+            <span key={i} className={cx('flex-1 rounded-full', strength.score > i ? (strength.score === 1 ? 'bg-[#c99a2e]' : 'bg-primary') : 'bg-hover')} />
           ))}
         </div>
-        <span className="w-20 text-right text-[12px] text-muted">{pass ? strength.label : ''}</span>
+        <span className="w-20 text-right text-[12px] text-muted-foreground">{pass ? strength.label : ''}</span>
       </div>
-      <label className="mb-3 block text-[12px] text-muted">
+      <label className="mb-3 block text-[12px] text-muted-foreground">
         Confirm passphrase
         <Input type="password" value={again} onChange={(e) => setAgain(e.target.value)} className="mt-1" autoComplete="new-password" />
         {again && again !== pass && <span className="mt-1 block text-danger">The two passphrases are not the same</span>}
       </label>
       <label className="flex cursor-pointer items-start gap-2 text-[13px]">
-        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-0.5 accent-[var(--accent)]" />I understand that if the passphrase is lost, the files in this vault cannot be recovered.
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-0.5 accent-[var(--primary)]" />I understand that if the passphrase is lost, the files in this vault cannot be recovered.
       </label>
       {error && <p className="mt-3 text-[13px] text-danger">{error}</p>}
     </Dialog>
@@ -116,7 +116,7 @@ export function UnlockDialog({ vaultId, name, onClose }: { vaultId: string; name
         </>
       }
     >
-      <p className="mb-3 text-[13px] text-muted">Type the vault passphrase. It is checked on this device and never sent to the server. The vault locks again when you reload, sign out or leave it for 15 minutes.</p>
+      <p className="mb-3 text-[13px] text-muted-foreground">Type the vault passphrase. It is checked on this device and never sent to the server. The vault locks again when you reload, sign out or leave it for 15 minutes.</p>
       <Input autoFocus type="password" value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pass && unlock()} placeholder="Passphrase" />
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
     </Dialog>
@@ -128,7 +128,7 @@ export function VaultBanner({ vaultId, name }: { vaultId: string; name: string }
   const unlocked = useVaultState(vaultId);
   const [asking, setAsking] = useState(false);
   return (
-    <div className={cx('mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-[13px]', unlocked ? 'bg-accent-soft text-accent' : 'bg-hover text-muted')}>
+    <div className={cx('mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-[13px]', unlocked ? 'bg-primary-soft text-primary' : 'bg-hover text-muted-foreground')}>
       {unlocked ? <LockOpen size={15} /> : <Lock size={15} />}
       <span className="flex-1">{unlocked ? 'Vault · unlocked in this tab' : 'Vault · locked. Unlock it to upload, open or download files.'}</span>
       {unlocked ? (

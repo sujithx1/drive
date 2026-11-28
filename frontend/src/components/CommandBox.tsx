@@ -105,8 +105,8 @@ export function CommandBox() {
   useEffect(() => setActive(0), [term]);
 
   return (
-    <div ref={wrap} className="relative w-full max-w-md">
-      <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+    <div ref={wrap} className="relative w-full">
+      <Search size={20} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
       <input
         ref={input}
         value={q}
@@ -131,13 +131,12 @@ export function CommandBox() {
             }
           } else if (e.key === 'Escape') done();
         }}
-        placeholder="Search files and commands"
+        placeholder="Search in Drive"
         aria-label="Search files and commands"
-        className="h-9 w-full rounded-md border border-transparent bg-hover pr-14 pl-9 text-[13px] placeholder:text-faint focus:border-line focus:bg-panel focus:outline-none"
+        className={cx('h-12 w-full border-0 bg-secondary pr-6 pl-14 text-[16px] transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:bg-popover focus:shadow-pop focus:outline-none', open ? 'rounded-t-3xl rounded-b-none bg-popover shadow-pop' : 'rounded-full')}
       />
-      <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line px-1.5 text-[11px] text-faint sm:block">/</kbd>
       {open && (
-        <div className="absolute top-11 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-lg border border-line bg-panel py-1 shadow-xl" role="listbox">
+        <div className="absolute top-12 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-b-3xl border-t bg-popover py-2 shadow-pop" role="listbox">
           {rows.map((r, i) => (
             <button
               key={r.key}
@@ -149,15 +148,15 @@ export function CommandBox() {
                 done();
                 r.run();
               }}
-              className={cx('flex w-full items-center gap-3 px-3 py-2 text-left text-[13px]', i === active && 'bg-hover')}
+              className={cx('flex h-12 w-full items-center gap-4 px-5 text-left text-[14px]', i === active && 'bg-hover')}
             >
-              <span className="flex w-4 justify-center text-muted">{r.icon}</span>
+              <span className="flex w-4 justify-center text-muted-foreground">{r.icon}</span>
               <span className="min-w-0 flex-1 truncate">{r.label}</span>
               {r.hint && <span className="shrink-0 text-[12px] text-faint">{r.hint}</span>}
               {i === active && <CornerDownLeft size={13} className="shrink-0 text-faint" />}
             </button>
           ))}
-          {term.length >= 2 && results.isFetching && <div className="px-3 py-2 text-[12px] text-muted">Searching…</div>}
+          {term.length >= 2 && results.isFetching && <div className="px-3 py-2 text-[12px] text-muted-foreground">Searching…</div>}
         </div>
       )}
     </div>

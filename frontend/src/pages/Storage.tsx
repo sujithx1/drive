@@ -30,17 +30,17 @@ export function Storage() {
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
       <div className="mb-2 flex items-center gap-3">
-        <h1 className="text-[18px] font-semibold tracking-tight">Storage</h1>
+        <h1 className="text-[24px] leading-tight font-normal">Storage</h1>
         <Button className="ml-auto" onClick={() => setAdding(true)}>
           <Plus size={14} /> Add pool
         </Button>
       </div>
-      <p className="mb-4 max-w-2xl text-[13px] text-muted">
+      <p className="mb-4 max-w-2xl text-[13px] text-muted-foreground">
         Pools are places for file bytes: the main storage from .env, plus other disks or SeaweedFS/S3 services you add. New uploads go to the default pool, unless a folder is pinned to another (••• › Storage pool… on the folder).
       </p>
-      <div className="mb-6 overflow-x-auto rounded-lg border border-line bg-panel">
+      <div className="mb-6 overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-[13px]">
-          <thead className="border-b border-line text-left text-[12px] text-muted">
+          <thead className="border-b border-line text-left text-[12px] text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-medium">Pool</th>
               <th className="px-4 py-2 font-medium">Where</th>
@@ -54,14 +54,14 @@ export function Storage() {
               <tr key={p.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-2">
                   {p.name}
-                  {p.isDefault && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">Default</span>}
-                  <span className="block text-[12px] text-muted">{p.kind === 's3' ? 'SeaweedFS / S3' : 'Folder on this computer'}</span>
+                  {p.isDefault && <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 text-[12px] font-medium text-primary">Default</span>}
+                  <span className="block text-[12px] text-muted-foreground">{p.kind === 's3' ? 'SeaweedFS / S3' : 'Folder on this computer'}</span>
                 </td>
-                <td className="max-w-64 truncate px-4 py-2 font-mono text-[12px] text-muted">{p.where}</td>
+                <td className="max-w-64 truncate px-4 py-2 font-mono text-[12px] text-muted-foreground">{p.where}</td>
                 <td className="px-4 py-2 tabular">
                   {p.files} · {bytes(p.bytes)}
                 </td>
-                <td className={cx('px-4 py-2', p.ok ? 'text-accent' : 'text-danger')}>{p.ok ? 'Working' : 'Not reachable'}</td>
+                <td className={cx('px-4 py-2', p.ok ? 'text-primary' : 'text-danger')}>{p.ok ? 'Working' : 'Not reachable'}</td>
                 <td className="px-4 py-2 text-right whitespace-nowrap">
                   {!p.isDefault && (
                     <Button variant="ghost" onClick={() => call(api.setDefaultPool(p.id), `New uploads now go to ${p.name}`)}>
@@ -80,10 +80,10 @@ export function Storage() {
         </table>
       </div>
 
-      <h2 className="mb-2 text-[14px] font-semibold">Move files between pools</h2>
+      <h2 className="mb-2 text-[14px] font-medium">Move files between pools</h2>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[13px]">
         Move every file from
-        <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 rounded-md border border-line bg-panel px-2">
+        <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 rounded-xl border border-line bg-card px-2.5">
           <option value="">choose…</option>
           {pools.map((p) => (
             <option key={p.id} value={p.id}>
@@ -92,7 +92,7 @@ export function Storage() {
           ))}
         </select>
         to
-        <select value={to} onChange={(e) => setTo(e.target.value)} className="h-9 rounded-md border border-line bg-panel px-2">
+        <select value={to} onChange={(e) => setTo(e.target.value)} className="h-9 rounded-xl border border-line bg-card px-2.5">
           <option value="">choose…</option>
           {pools.map((p) => (
             <option key={p.id} value={p.id}>
@@ -104,9 +104,9 @@ export function Storage() {
           Start
         </Button>
       </div>
-      <p className="mb-2 text-[12px] text-muted">Files are copied one by one; each old copy is deleted once the new one is in place. Drive keeps working meanwhile.</p>
+      <p className="mb-2 text-[12px] text-muted-foreground">Files are copied one by one; each old copy is deleted once the new one is in place. Drive keeps working meanwhile.</p>
       {(move.running || move.total > 0) && (
-        <div className="max-w-xl rounded-md border border-line bg-panel p-3 text-[13px]">
+        <div className="max-w-xl rounded-xl border border-line bg-card p-3 text-[13px]">
           <div className="mb-1.5 flex justify-between">
             <span>{move.running ? 'Moving…' : 'Last move finished'}</span>
             <span className="tabular">
@@ -115,7 +115,7 @@ export function Storage() {
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-hover">
-            <div className="h-full bg-accent transition-[width]" style={{ width: `${move.total ? ((move.done + move.failed) / move.total) * 100 : 0}%` }} />
+            <div className="h-full bg-primary transition-[width]" style={{ width: `${move.total ? ((move.done + move.failed) / move.total) * 100 : 0}%` }} />
           </div>
           {move.lastError && <p className="mt-1.5 text-[12px] text-danger">{move.lastError}</p>}
         </div>
@@ -132,7 +132,7 @@ function AddPool({ onClose, onAdded }: { onClose: () => void; onAdded: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const field = (k: keyof typeof f, label: string, type = 'text') => (
-    <label className="text-[12px] text-muted">
+    <label className="text-[12px] text-muted-foreground">
       {label}
       <Input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className="mt-1" />
     </label>
@@ -171,7 +171,7 @@ function AddPool({ onClose, onAdded }: { onClose: () => void; onAdded: () => voi
     >
       <div className="mb-3 flex gap-2">
         {(['local', 's3'] as const).map((k) => (
-          <button key={k} onClick={() => setKind(k)} className={cx('rounded-md border px-3 py-1.5 text-[13px]', kind === k ? 'border-accent bg-accent-soft text-accent' : 'border-line')}>
+          <button key={k} onClick={() => setKind(k)} className={cx('rounded-md border px-3 py-1.5 text-[13px]', kind === k ? 'border-primary bg-primary-soft text-primary' : 'border-line')}>
             {k === 'local' ? 'Folder on this computer' : 'SeaweedFS / S3'}
           </button>
         ))}
@@ -190,7 +190,7 @@ function AddPool({ onClose, onAdded }: { onClose: () => void; onAdded: () => voi
           </>
         )}
       </div>
-      <p className="mt-3 text-[12px] text-muted">Drive writes, reads back and deletes a small test file before saving the pool.</p>
+      <p className="mt-3 text-[12px] text-muted-foreground">Drive writes, reads back and deletes a small test file before saving the pool.</p>
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
     </Dialog>
   );

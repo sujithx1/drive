@@ -77,7 +77,7 @@ export function AdminConfirmHost() {
         </>
       }
     >
-      <p className="text-[13px] leading-relaxed text-muted">
+      <p className="text-[13px] leading-relaxed text-muted-foreground">
         This change needs a fresh check that it is really you. Drive asks MDS now whether your sign-in is still valid. Admin changes then work for 15 minutes without asking again. It is recorded in the audit log.
       </p>
       {error && <p className="mt-3 text-[13px] text-danger">{error}</p>}
@@ -104,7 +104,7 @@ export function MdsImportDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <select value={role} onChange={(e) => setRole(e.target.value as 'user' | 'admin')} className="mr-auto h-9 rounded-md border border-line bg-panel px-2 text-[13px]" aria-label="Role for imported people">
+          <select value={role} onChange={(e) => setRole(e.target.value as 'user' | 'admin')} className="mr-auto h-9 rounded-xl border border-line bg-card px-2.5 text-[13px]" aria-label="Role for imported people">
             <option value="user">Import as users</option>
             <option value="admin">Import as admins</option>
           </select>
@@ -132,7 +132,7 @@ export function MdsImportDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <p className="mb-3 text-[13px] text-muted">The search runs as you, in the MDS directory; MDS decides whether your account may list people. Customers, inactive accounts and people without a phone cannot be added.</p>
+      <p className="mb-3 text-[13px] text-muted-foreground">The search runs as you, in the MDS directory; MDS decides whether your account may list people. Customers, inactive accounts and people without a phone cannot be added.</p>
       <form
         className="mb-3 flex gap-2"
         onSubmit={(e) => {
@@ -152,7 +152,7 @@ export function MdsImportDialog({ onClose }: { onClose: () => void }) {
         ) : dir.error ? (
           <p className="p-4 text-[13px] text-danger">{(dir.error as Error).message}</p>
         ) : !dir.data?.people.length ? (
-          <p className="p-4 text-[13px] text-muted">No one found.</p>
+          <p className="p-4 text-[13px] text-muted-foreground">No one found.</p>
         ) : (
           dir.data.people.map((p) => {
             const on = picked.has(p.id);
@@ -170,14 +170,14 @@ export function MdsImportDialog({ onClose }: { onClose: () => void }) {
                       return n;
                     })
                   }
-                  className="accent-[var(--accent)]"
+                  className="accent-[var(--primary)]"
                 />
                 <Avatar name={p.name || '?'} size={26} />
                 <span className="min-w-0 flex-1 text-[13px]">
                   {p.name || 'No name'}
-                  <span className="block text-[12px] text-muted">{[p.phone, p.email].filter(Boolean).join(' · ') || 'No phone'}</span>
+                  <span className="block text-[12px] text-muted-foreground">{[p.phone, p.email].filter(Boolean).join(' · ') || 'No phone'}</span>
                 </span>
-                <span className="text-[12px] text-muted">
+                <span className="text-[12px] text-muted-foreground">
                   {p.existing ? (p.existing.active ? 'Already added' : 'Added, access off') : p.userType === 'customer' ? 'Customer' : p.status !== 'active' ? 'Inactive' : !p.phone ? 'No phone' : ''}
                 </span>
               </label>
@@ -185,7 +185,7 @@ export function MdsImportDialog({ onClose }: { onClose: () => void }) {
           })
         )}
       </div>
-      <div className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+      <div className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
         <span>
           Page {page}
           {dir.data?.total ? ` · ${dir.data.total} in MDS` : ''}
@@ -244,7 +244,7 @@ export function RemovePersonDialog({ person, onClose, onDone }: { person: User; 
         </>
       }
     >
-      <ul className="mb-4 list-disc space-y-1 pl-5 text-[13px] text-muted">
+      <ul className="mb-4 list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
         <li>Their name, phone and email are wiped. The audit log keeps what they did.</li>
         <li>Every sign-in, mapped drive password and API key of theirs stops working; what was shared with them is unshared.</li>
         <li>This cannot be undone. If they still have an MDS staff account they could sign in again as a new, empty person; to keep someone out, turn their access off instead.</li>
@@ -252,9 +252,9 @@ export function RemovePersonDialog({ person, onClose, onDone }: { person: User; 
       {owned.isLoading ? (
         <Spinner />
       ) : needsTo ? (
-        <label className="mb-3 block text-[12px] text-muted">
+        <label className="mb-3 block text-[12px] text-muted-foreground">
           They own {owned.data!.items} item(s) ({bytes(owned.data!.bytes)}). Give them to:
-          <select value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 block h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px] text-ink">
+          <select value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 block h-9 w-full rounded-xl border border-line bg-card px-2.5 text-[13px] text-ink">
             <option value="">Choose a person…</option>
             {people.data
               ?.filter((p) => p.id !== person.id && p.active && !p.removedAt)
@@ -266,9 +266,9 @@ export function RemovePersonDialog({ person, onClose, onDone }: { person: User; 
           </select>
         </label>
       ) : (
-        <p className="mb-3 text-[13px] text-muted">They own no files.</p>
+        <p className="mb-3 text-[13px] text-muted-foreground">They own no files.</p>
       )}
-      <label className="block text-[12px] text-muted">
+      <label className="block text-[12px] text-muted-foreground">
         Type {person.phone ? 'their phone number' : 'their name'} to confirm
         <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={word} className="mt-1" />
       </label>

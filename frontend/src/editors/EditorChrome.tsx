@@ -99,8 +99,8 @@ export function EditorTopBar({
   };
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 sm:px-3 print:hidden">
-      <Link {...backTo} className="rounded-md p-2 text-muted hover:bg-hover hover:text-ink" aria-label={`Back to ${parent?.name ?? (root === 'shared' ? 'Shared with me' : 'My drive')}`}>
+    <header className="flex h-16 shrink-0 items-center gap-2 bg-background px-2 sm:px-4 print:hidden">
+      <Link {...backTo} className="rounded-md p-2 text-muted-foreground hover:bg-hover hover:text-ink" aria-label={`Back to ${parent?.name ?? (root === 'shared' ? 'Shared with me' : 'My drive')}`}>
         <ArrowLeft size={18} />
       </Link>
       <FileIcon item={item} size={20} />
@@ -120,16 +120,16 @@ export function EditorTopBar({
               }}
               aria-label="Name"
               style={{ width: `${Math.min(48, Math.max(8, name.length + 2))}ch` }}
-              className="min-w-0 truncate rounded px-1 text-[15px] font-medium hover:bg-hover focus:bg-hover focus:outline-none"
+              className="min-w-0 truncate rounded px-1 text-[16px] font-medium hover:bg-hover focus:bg-hover focus:outline-none"
             />
           ) : (
-            <span className="truncate px-1 text-[15px] font-medium">{item.name}</span>
+            <span className="truncate px-1 text-[16px] font-medium">{item.name}</span>
           )}
           <IconButton label={item.starred ? 'Remove star' : 'Add star'} className="size-7" onClick={() => actions.star([item], !item.starred)}>
             <Star size={15} className={item.starred ? 'fill-current text-[#c99a2e]' : ''} />
           </IconButton>
         </div>
-        <div className="flex items-center gap-2 px-1 text-[12px] text-muted">
+        <div className="flex items-center gap-2 px-1 text-[12px] text-muted-foreground">
           <span className={cx(state === 'conflict' || state === 'offline' ? 'text-danger' : '')} title={savedAt ? fullDate(savedAt) : undefined}>
             {stateText[state]}
           </span>
@@ -194,9 +194,9 @@ export function VersionPanel({ id, canRestore, onClose, onPreview, onRestored }:
   const list = useQuery({ queryKey: ['versions', id], queryFn: () => api.versions(id) });
   const [busy, setBusy] = useState<string | null>(null);
   return (
-    <aside className="flex w-full flex-col border-l border-line bg-panel sm:w-80 print:hidden" aria-label="Version history">
+    <aside className="flex w-full flex-col border-l bg-card sm:w-80 print:hidden" aria-label="Version history">
       <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
-        <span className="flex-1 text-[14px] font-semibold">Version history</span>
+        <span className="flex-1 text-[14px] font-medium">Version history</span>
         <IconButton label="Close" onClick={onClose}>
           <X size={16} />
         </IconButton>
@@ -207,25 +207,25 @@ export function VersionPanel({ id, canRestore, onClose, onPreview, onRestored }:
             <Spinner />
           </div>
         ) : !list.data?.length ? (
-          <p className="p-4 text-[13px] text-muted">No saved versions yet. Use ••• › Save version to keep a copy you can go back to.</p>
+          <p className="p-4 text-[13px] text-muted-foreground">No saved versions yet. Use ••• › Save version to keep a copy you can go back to.</p>
         ) : (
           <ul className="divide-y divide-line">
             {list.data.map((v) => (
               <li key={v.id} className="px-4 py-2.5 text-[13px]">
                 <div className="font-medium">{v.name}</div>
-                <div className="text-[12px] text-muted">
+                <div className="text-[12px] text-muted-foreground">
                   {fullDate(v.createdAt)}
                   {v.createdByName ? ` · ${v.createdByName}` : ''}
                 </div>
                 <div className="mt-1 flex gap-2">
                   {onPreview && (
-                    <button className="text-[12px] text-accent hover:underline" onClick={() => onPreview(v.id, v.name)}>
+                    <button className="text-[12px] text-primary hover:underline" onClick={() => onPreview(v.id, v.name)}>
                       Look at it
                     </button>
                   )}
                   {canRestore && (
                     <button
-                      className="text-[12px] text-accent hover:underline disabled:opacity-50"
+                      className="text-[12px] text-primary hover:underline disabled:opacity-50"
                       disabled={busy === v.id}
                       onClick={async () => {
                         setBusy(v.id);
@@ -264,7 +264,7 @@ export function ConflictBar({ text }: { text: string }) {
   );
 }
 
-export const EditorShell = ({ children }: { children: ReactNode }) => <div className="flex h-full flex-col bg-bg">{children}</div>;
+export const EditorShell = ({ children }: { children: ReactNode }) => <div className="flex h-full flex-col">{children}</div>;
 
 /** Saves a text/blob as a file in the browser. */
 export function saveBlob(blob: Blob, name: string) {

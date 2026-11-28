@@ -43,12 +43,12 @@ const warn = new Set(['denied', 'print_blocked', 'scan_blocked', 'delete', 'admi
 /** A list of activity rows. Click one for its details. */
 export function AuditTable({ rows, onActor, onTarget, compact }: { rows: AuditRow[]; onActor?: (id: string, name: string) => void; onTarget?: (id: string, name: string) => void; compact?: boolean }) {
   const [open, setOpen] = useState<AuditRow | null>(null);
-  if (!rows.length) return <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted">Nothing recorded for this.</p>;
+  if (!rows.length) return <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing recorded for this.</p>;
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-[13px]">
-          <thead className="border-b border-line text-left text-[12px] text-muted">
+          <thead className="border-b border-line text-left text-[12px] text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">When</th>
               {!compact && <th className="px-3 py-2 font-medium">Who</th>}
@@ -59,7 +59,7 @@ export function AuditTable({ rows, onActor, onTarget, compact }: { rows: AuditRo
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} onClick={() => setOpen(r)} className="cursor-pointer border-b border-line last:border-0 hover:bg-hover">
-                <td className="px-3 py-2 whitespace-nowrap text-muted tabular" title={fullDate(r.at)}>
+                <td className="px-3 py-2 whitespace-nowrap text-muted-foreground tabular" title={fullDate(r.at)}>
                   {when(r.at)}
                 </td>
                 {!compact && <td className="px-3 py-2 whitespace-nowrap">{r.actorName ?? (r.action === 'link_open' ? 'Outside visitor' : 'System')}</td>}
@@ -104,24 +104,24 @@ export function AuditTable({ rows, onActor, onTarget, compact }: { rows: AuditRo
           }
         >
           <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-[13px]">
-            <dt className="text-muted">When</dt>
+            <dt className="text-muted-foreground">When</dt>
             <dd>{fullDate(open.at)}</dd>
-            <dt className="text-muted">Who</dt>
+            <dt className="text-muted-foreground">Who</dt>
             <dd>{open.actorName ?? (open.action === 'link_open' ? 'Outside visitor (external link)' : 'System')}</dd>
-            <dt className="text-muted">Item or person</dt>
+            <dt className="text-muted-foreground">Item or person</dt>
             <dd className="break-all">
               {open.targetName ?? '—'}
               {open.targetId && <span className="block text-[12px] text-faint">{open.targetId}</span>}
             </dd>
             {open.ip && (
               <>
-                <dt className="text-muted">IP address</dt>
+                <dt className="text-muted-foreground">IP address</dt>
                 <dd>{open.ip}</dd>
               </>
             )}
             {open.details && Object.keys(open.details).length > 0 && (
               <>
-                <dt className="text-muted">Details</dt>
+                <dt className="text-muted-foreground">Details</dt>
                 <dd>
                   <pre className="overflow-x-auto rounded bg-hover p-2 font-mono text-[12px] whitespace-pre-wrap">{JSON.stringify(open.details, null, 2)}</pre>
                 </dd>
@@ -136,9 +136,9 @@ export function AuditTable({ rows, onActor, onTarget, compact }: { rows: AuditRo
 
 export function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-1 pl-2.5 text-[12px] text-accent">
+    <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft py-0.5 pr-1 pl-2.5 text-[12px] text-primary">
       {label}
-      <button aria-label={`Remove filter ${label}`} onClick={onClear} className="rounded-full p-0.5 hover:bg-accent/15">
+      <button aria-label={`Remove filter ${label}`} onClick={onClear} className="rounded-full p-0.5 hover:bg-primary/15">
         <X size={12} />
       </button>
     </span>

@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from '../api/drive';
 import { FileIcon } from '../components/FileIcon';
 import { Watermark } from '../components/security';
-import { Button, Input, Spinner } from '../components/ui';
+import { Button, Input, Spinner, Stamp } from '../components/ui';
 import { bytes, fullDate, previewKind } from '../lib/format';
 
 const PdfViewer = lazy(() => import('../components/PdfViewer').then((m) => ({ default: m.PdfViewer })));
@@ -38,7 +38,9 @@ export function PublicLink({ token }: { token: string }) {
                 Shared with a link{d.label ? ` · ${d.label}` : ''} · expires {fullDate(d.expiresAt)} · {bytes(d.size)}
               </div>
             </div>
-            <span className="rounded bg-white/10 px-2 py-0.5 text-[11.5px] text-white/75">View only · watermarked</span>
+            <Stamp onDark kind="watermarked" title="View only: every page carries a watermark">
+              Watermarked
+            </Stamp>
           </>
         ) : (
           <span className="text-[14px] font-medium">Drive</span>
@@ -55,7 +57,7 @@ export function PublicLink({ token }: { token: string }) {
               if (email.includes('@')) open.mutate(email);
             }}
           >
-            <p className="mb-1 text-[15px] font-medium">Enter your email address</p>
+            <p className="mb-1 text-[16px] font-medium">Enter your email address</p>
             <p className="mb-4 text-[13px] text-white/60">{err.message}</p>
             <Input autoFocus type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" className="mb-3 border-white/20 bg-white/10 text-white" />
             <Button variant="primary" className="w-full" disabled={!email.includes('@')}>
@@ -94,5 +96,5 @@ function TextFile({ url }: { url: string }) {
       .then((t) => setText(t.slice(0, 512 * 1024)));
   }, [url]);
   if (text === null) return <Spinner />;
-  return <pre className="h-full w-full max-w-4xl overflow-auto rounded bg-[#1b1b19] p-5 font-mono text-[12.5px] whitespace-pre-wrap text-white/90">{text}</pre>;
+  return <pre className="h-full w-full max-w-4xl overflow-auto rounded bg-[#1b1b19] p-5 font-mono text-[13px] whitespace-pre-wrap text-white/90">{text}</pre>;
 }

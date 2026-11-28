@@ -31,9 +31,9 @@ export function DetailsPanel({ id }: { id: string }) {
   const location = d ? [d.root === 'my' ? 'My drive' : 'Shared with me', ...d.path.slice(0, -1).map((p) => p.name)].join(' › ') : '';
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-line bg-panel sm:w-80" aria-label="Details">
+    <aside className="flex h-full w-full flex-col sm:w-80" aria-label="Details">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
-        <span className="flex-1 text-[14px] font-semibold">Details</span>
+        <span className="flex-1 text-[14px] font-medium">Details</span>
         <IconButton label="Close details" onClick={() => actions.showDetails(null)}>
           <X size={16} />
         </IconButton>
@@ -43,7 +43,7 @@ export function DetailsPanel({ id }: { id: string }) {
           <Spinner />
         </div>
       ) : details.error || !item || !d ? (
-        <p className="p-4 text-[13px] text-muted">This item is gone or no longer shared with you.</p>
+        <p className="p-4 text-[13px] text-muted-foreground">This item is gone or no longer shared with you.</p>
       ) : (
         <div className="flex-1 overflow-y-auto">
           <div className="flex items-center justify-center border-b border-line bg-hover p-4">
@@ -79,7 +79,7 @@ export function DetailsPanel({ id }: { id: string }) {
               <Row k="Modified" v={fullDate(item.updatedAt)} />
               <Row k="Created" v={fullDate(item.createdAt)} />
             </dl>
-            <h4 className="mt-5 mb-1 text-[12px] font-medium text-muted">Who has access</h4>
+            <h4 className="mt-5 mb-1 text-[12px] font-medium text-muted-foreground">Who has access</h4>
             {shares.isLoading ? <Spinner /> : <AccessList shares={shares.data} />}
           </div>
         </div>
@@ -90,7 +90,7 @@ export function DetailsPanel({ id }: { id: string }) {
 
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
   <>
-    <dt className="text-muted">{k}</dt>
+    <dt className="text-muted-foreground">{k}</dt>
     <dd className="min-w-0">{v}</dd>
   </>
 );

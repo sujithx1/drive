@@ -46,14 +46,14 @@ export function AuthCallback() {
     <div className="flex min-h-full items-center justify-center p-4">
       {error ? (
         <div className="max-w-sm text-center">
-          <p className="text-[15px] font-medium">Could not sign you in</p>
-          <p className="mt-1 text-[13px] text-muted">{error}</p>
-          <Link to="/sign-in" search={{ r: undefined }} className="mt-4 inline-block text-[13px] text-accent hover:underline">
+          <p className="text-[16px] font-medium">Could not sign you in</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{error}</p>
+          <Link to="/sign-in" search={{ r: undefined }} className="mt-4 inline-block text-[13px] text-primary hover:underline">
             Try again
           </Link>
         </div>
       ) : (
-        <div className="flex items-center gap-3 text-[14px] text-muted">
+        <div className="flex items-center gap-3 text-[14px] text-muted-foreground">
           <Spinner /> Signing you in…
         </div>
       )}

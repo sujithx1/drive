@@ -60,10 +60,10 @@ export function ShareLinkDialog({ item, onClose }: { item: Item; onClose: () => 
 
   return (
     <Dialog wide title={`Share link to “${item.name}”`} onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
-      <p className="mb-3 text-[13px] text-muted">Someone outside the company can view this file in the browser, without an account, until the link expires. No download or print; it carries a watermark.</p>
+      <p className="mb-3 text-[13px] text-muted-foreground">Someone outside the company can view this file in the browser, without an account, until the link expires. No download or print; it carries a watermark.</p>
       {made ? (
-        <div className="mb-4 rounded-md border border-accent/40 bg-accent-soft p-3">
-          <p className="mb-2 text-[12px] text-accent">Copy the link now. It is shown only once.</p>
+        <div className="mb-4 rounded-md border border-primary/40 bg-primary-soft p-3">
+          <p className="mb-2 text-[12px] text-primary">Copy the link now. It is shown only once.</p>
           <div className="flex gap-2">
             <Input readOnly value={made} onFocus={(e) => e.currentTarget.select()} />
             <Button
@@ -73,30 +73,30 @@ export function ShareLinkDialog({ item, onClose }: { item: Item; onClose: () => 
               <Copy size={14} /> Copy link
             </Button>
           </div>
-          <button className="mt-2 text-[12px] text-accent hover:underline" onClick={() => setMade(null)}>
+          <button className="mt-2 text-[12px] text-primary hover:underline" onClick={() => setMade(null)}>
             Make another link
           </button>
         </div>
       ) : (
         <div className="mb-4 grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-[12px] text-muted">
+          <label className="col-span-2 text-[12px] text-muted-foreground">
             Label (optional)
             <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="For the auditors" className="mt-1" />
           </label>
-          <label className="text-[12px] text-muted">
+          <label className="text-[12px] text-muted-foreground">
             Expires in
-            <select value={days} onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 14 | 30)} className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2 text-[13px] text-ink">
+            <select value={days} onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 14 | 30)} className="mt-1 h-9 w-full rounded-xl border border-line bg-card px-2.5 text-[13px] text-ink">
               <option value={1}>1 day</option>
               <option value={7}>7 days</option>
               <option value={14}>14 days</option>
               <option value={30}>30 days</option>
             </select>
           </label>
-          <label className="text-[12px] text-muted">
+          <label className="text-[12px] text-muted-foreground">
             Maximum opens (optional)
             <Input inputMode="numeric" value={maxOpens} onChange={(e) => setMaxOpens(e.target.value.replace(/\D/g, ''))} placeholder="No limit" className="mt-1" />
           </label>
-          <label className="col-span-2 text-[12px] text-muted">
+          <label className="col-span-2 text-[12px] text-muted-foreground">
             Only these email addresses (optional)
             <Input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="name@company.com, other@firm.in" className="mt-1" />
           </label>
@@ -108,18 +108,18 @@ export function ShareLinkDialog({ item, onClose }: { item: Item; onClose: () => 
           </div>
         </div>
       )}
-      <h3 className="mb-1 text-[12px] font-medium text-muted">Links</h3>
+      <h3 className="mb-1 text-[12px] font-medium text-muted-foreground">Links</h3>
       {links.isLoading ? (
         <Spinner />
       ) : !links.data?.length ? (
-        <p className="text-[13px] text-muted">No links yet.</p>
+        <p className="text-[13px] text-muted-foreground">No links yet.</p>
       ) : (
         <ul className="divide-y divide-line">
           {links.data.map((l) => (
             <li key={l.id} className="flex items-center gap-3 py-2 text-[13px]">
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{l.label || 'Link'}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="block text-[12px] text-muted-foreground">
                   {l.opens} open{l.opens === 1 ? '' : 's'}
                   {l.maxOpens ? ` of ${l.maxOpens}` : ''} · expires {when(l.expiresAt)}
                   {l.allowedEmails.length ? ` · ${l.allowedEmails.length} email${l.allowedEmails.length === 1 ? '' : 's'}` : ''}
@@ -148,7 +148,7 @@ export function ShareLinkDialog({ item, onClose }: { item: Item; onClose: () => 
 
 export function LinkStatus({ status }: { status: string }) {
   return (
-    <span className={cx('rounded px-1.5 py-0.5 text-[11px] font-medium', status === 'active' ? 'bg-accent-soft text-accent' : 'bg-hover text-muted')}>
+    <span className={cx('rounded px-1.5 py-0.5 text-[12px] font-medium', status === 'active' ? 'bg-primary-soft text-primary' : 'bg-hover text-muted-foreground')}>
       {status === 'active' ? 'Active' : status === 'used up' ? 'Used up' : status[0]!.toUpperCase() + status.slice(1)}
     </span>
   );
@@ -194,13 +194,13 @@ export function TransferDialog({ item, onClose }: { item: Item; onClose: () => v
         </>
       }
     >
-      <p className="mb-3 text-[13px] text-muted">The new owner can share, restore and delete it. You keep edit access.{item.type === 'folder' ? ' What you own inside the folder moves too.' : ''}</p>
+      <p className="mb-3 text-[13px] text-muted-foreground">The new owner can share, restore and delete it. You keep edit access.{item.type === 'folder' ? ' What you own inside the folder moves too.' : ''}</p>
       {to ? (
         <div className="flex items-center gap-3 rounded-md border border-line p-2">
           <Avatar name={to.name} />
           <span className="flex-1 text-[13px]">
             {to.name}
-            <span className="block text-[12px] text-muted">{to.phone}</span>
+            <span className="block text-[12px] text-muted-foreground">{to.phone}</span>
           </span>
           <Button variant="ghost" onClick={() => setTo(null)}>
             Change
@@ -216,11 +216,11 @@ export function TransferDialog({ item, onClose }: { item: Item; onClose: () => v
                   <Avatar name={u.name} />
                   <span className="text-[13px]">
                     {u.name}
-                    <span className="block text-[12px] text-muted">{u.phone}</span>
+                    <span className="block text-[12px] text-muted-foreground">{u.phone}</span>
                   </span>
                 </button>
               ))}
-              {found.data.length === 0 && <p className="px-3 py-2 text-[13px] text-muted">No one found.</p>}
+              {found.data.length === 0 && <p className="px-3 py-2 text-[13px] text-muted-foreground">No one found.</p>}
             </div>
           )}
         </div>
@@ -274,8 +274,8 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
             value={value(type, subject, cap)}
             onChange={(e) => void set(type, subject, cap, e.target.value === 'inherit' ? null : e.target.value === 'allow')}
             className={cx(
-              'h-8 w-full min-w-[5.5rem] rounded-md border bg-panel px-1.5 text-[12px]',
-              value(type, subject, cap) === 'allow' ? 'border-accent text-accent' : value(type, subject, cap) === 'deny' ? 'border-danger text-danger' : 'border-line text-muted',
+              'h-8 w-full min-w-[5.5rem] rounded-lg border bg-card px-1.5 text-[12px]',
+              value(type, subject, cap) === 'allow' ? 'border-primary text-primary' : value(type, subject, cap) === 'deny' ? 'border-danger text-danger' : 'border-line text-muted-foreground',
             )}
           >
             <option value="inherit">Inherit</option>
@@ -292,7 +292,7 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="text-left text-[12px] text-muted">
+            <tr className="text-left text-[12px] text-muted-foreground">
               <th className="pb-1 font-medium">Who</th>
               {CAPS.map((c) => (
                 <th key={c} className="px-1 pb-1 font-medium">
@@ -311,7 +311,7 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
         <div className="relative mt-2 max-w-sm">
           <Input autoFocus placeholder="Add a rule for a person: name or phone" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setAdding(false)} />
           {found.data && (
-            <div className="absolute top-10 right-0 left-0 z-10 max-h-48 overflow-y-auto rounded-md border border-line bg-panel shadow-lg">
+            <div className="absolute top-10 right-0 left-0 z-10 max-h-48 overflow-y-auto rounded-2xl border border-line bg-popover shadow-pop">
               {found.data.map((u) => (
                 <button
                   key={u.id}
@@ -323,25 +323,25 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
                     setQ('');
                   }}
                 >
-                  {u.name} <span className="text-muted">{u.phone}</span>
+                  {u.name} <span className="text-muted-foreground">{u.phone}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
       ) : (
-        <button className="mt-2 inline-flex items-center gap-1 text-[13px] text-accent hover:underline" onClick={() => setAdding(true)}>
+        <button className="mt-2 inline-flex items-center gap-1 text-[13px] text-primary hover:underline" onClick={() => setAdding(true)}>
           <Plus size={14} /> Add a rule for a person
         </button>
       )}
 
-      <h4 className="mt-5 mb-1 text-[12px] font-medium text-muted">Result {nodeId ? 'here' : 'everywhere (unless a folder says otherwise)'}</h4>
-      <table className="w-full text-[12.5px]">
+      <h4 className="mt-5 mb-1 text-[12px] font-medium text-muted-foreground">Result {nodeId ? 'here' : 'everywhere (unless a folder says otherwise)'}</h4>
+      <table className="w-full text-[13px]">
         <tbody>
           {roles.map((r) => (
             <tr key={r} className="border-b border-line last:border-0">
               <td className="py-1.5 pr-3">{roleLabel[r]}</td>
-              <td className="py-1.5 text-muted">
+              <td className="py-1.5 text-muted-foreground">
                 {CAPS.filter((c) => data.data!.effective[r][c])
                   .map((c) => capLabel[c])
                   .join(', ') || 'View only'}
@@ -351,7 +351,7 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
         </tbody>
       </table>
       {nodeId && data.data.inherited.length > 0 && (
-        <p className="mt-2 text-[12px] text-muted">
+        <p className="mt-2 text-[12px] text-muted-foreground">
           {data.data.inherited.length} rule{data.data.inherited.length === 1 ? '' : 's'} come from folders above this one; a rule set here wins over them.
         </p>
       )}
@@ -362,7 +362,7 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
 export function RulesDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   return (
     <Dialog wide title={`Access rules: ${item.name}`} onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-[13px] text-muted-foreground">
         What each role may do with this {item.type === 'folder' ? 'folder and everything inside it' : 'item'}. Inherit = use the folder above, or the organisation default.
       </p>
       <div className="-mx-1 max-w-[calc(100vw-4rem)]">
@@ -385,13 +385,13 @@ export function RequestAccessDialog({ item, onClose }: { item: Pick<Item, 'id' |
         <Spinner />
       ) : (
         <>
-          <p className="mb-3 text-[13px] text-muted">Only the owner can give you edit access. Send them this request:</p>
+          <p className="mb-3 text-[13px] text-muted-foreground">Only the owner can give you edit access. Send them this request:</p>
           {owner && (
             <div className="mb-3 flex items-center gap-3">
               <Avatar name={owner.name} />
               <span className="text-[13px]">
                 {owner.name}
-                <span className="block text-[12px] text-muted">{[owner.phone, owner.email].filter(Boolean).join(' · ')}</span>
+                <span className="block text-[12px] text-muted-foreground">{[owner.phone, owner.email].filter(Boolean).join(' · ')}</span>
               </span>
             </div>
           )}
