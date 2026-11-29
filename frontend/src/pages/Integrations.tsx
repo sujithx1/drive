@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -25,7 +26,7 @@ function Secret({ label, value, onDone }: { label: string; value: string; onDone
       <p className="mb-2 text-[12px] text-primary">{label} It is shown only once.</p>
       <div className="flex gap-2">
         <Input readOnly value={value} onFocus={(e) => e.currentTarget.select()} className="font-mono" />
-        <Button variant="primary" onClick={() => navigator.clipboard.writeText(value).then(() => toast('Copied'), () => toast('Could not copy', 'error'))}>
+        <Button variant="primary" onClick={() => copyText(value).then(() => toast('Copied'), () => toast('Could not copy', 'error'))}>
           <Copy size={14} /> Copy
         </Button>
       </div>

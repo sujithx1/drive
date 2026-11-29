@@ -458,7 +458,36 @@ export async function usage(user: User) {
     .where(and(eq(nodes.ownerId, user.id), dsql`${nodes.trashedAt} is not null`));
   const left = await quotaLeft(user);
   const used = r?.used ?? 0;
-  return { used, files: r?.files ?? 0, inTrash: t?.inTrash ?? 0, storage: mainStorage.kind, quota: Number.isFinite(left) ? used + left : null };
+  // Space by kind of file (not in the trash), for the Storage page.
+  const kinds = await pg<{ kind: string; bytes: number; count: number }[]>`
+    select case
+      when type in ('doc', 'sheet') then 'docs'
+      when mime_type like 'image/%' then 'images'
+      when mime_type like 'video/%' then 'videos'
+      when mime_type like 'audio/%' then 'audio'
+      when mime_type like '%pdf%' then 'pdfs'
+      when mime_type ~ '(spreadsheet|excel|csv|presentation|powerpoint|word|document|^text/)' then 'office'
+      when mime_type ~ '(zip|compressed|tar|rar|7z)' then 'archives'
+      else 'other' end as kind,
+      coalesce(sum(size), 0)::float8 as bytes, count(*)::int as count
+    from nodes where owner_id = ${user.id} and trashed_at is null and type in ('file', 'doc', 'sheet')
+    group by 1`;
+  return {
+    used,
+    files: r?.files ?? 0,
+    inTrash: t?.inTrash ?? 0,
+    storage: mainStorage.kind,
+    quota: Number.isFinite(left) ? used + left : null,
+    byKind: Object.fromEntries(kinds.map((k) => [k.kind, { bytes: k.bytes, count: k.count }])),
+  };
+}
+
+/** Your files, biggest first (Storage page). */
+export async function largestFiles(user: User, limit = 100) {
+  return pg<Item[]>`
+    select ${cols(user.id)} from nodes n join users u on u.id = n.owner_id
+    where n.owner_id = ${user.id} and n.trashed_at is null and n.type = 'file'
+    order by n.size desc, lower(n.name) limit ${limit}`;
 }
 
 // ---------- sharing ----------

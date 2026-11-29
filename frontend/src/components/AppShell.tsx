@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Activity, Clock, Cloud, FileSpreadsheet, FileText, Database, Folder, MonitorSmartphone, Files, Webhook, FolderPlus, FolderUp, Menu as MenuIcon, ScrollText, Settings, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Monitor, Moon, Plus, Star, Sun, Trash2, Upload, Users, UsersRound } from 'lucide-react';
+import { Activity, Clock, Cloud, FileSpreadsheet, FileText, Database, Folder, MonitorSmartphone, Files, Webhook, FolderPlus, FolderUp, Laptop, Menu as MenuIcon, ScrollText, Settings, ShieldCheck, UserRound, HardDrive, HelpCircle, Home, Keyboard, Link2, LogOut, Monitor, Moon, Plus, Star, Sun, Trash2, Upload, Users, UsersRound } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clearSession } from '../api/client';
 import { api } from '../api/drive';
@@ -275,6 +275,7 @@ function TopBar({ user, onHelp }: { user: { name: string; role: string }; onHelp
 const mainNav = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/my', label: 'My Drive', icon: HardDrive },
+  { to: '/computers', label: 'Computers', icon: Laptop },
   { to: '/shared', label: 'Shared with me', icon: UsersRound },
   { to: '/recent', label: 'Recent', icon: Clock },
   { to: '/starred', label: 'Starred', icon: Star },
@@ -363,15 +364,22 @@ function NavItems({ items, isActive }: { items: readonly { to: string; label: st
 /** Storage under the navigation: a thin bar and "x of y used". */
 function StorageMeter() {
   const usage = useQuery({ queryKey: ['usage'], queryFn: api.usage });
+  const onStorage = useRouterState({ select: (s) => s.location.pathname }) === '/storage';
   if (!usage.data) return null;
   const { used, quota, files, inTrash } = usage.data;
   const share = quota ? Math.min(1, used / quota) : null;
   return (
     <div className="pl-3.5" title={`${files} files${inTrash > 0 ? ` · ${bytes(inTrash)} in trash` : ''}`}>
-      <div className="-ml-3.5 flex h-9 items-center gap-3.5 pl-3.5 font-display text-[14px] text-sidebar-foreground">
-        <Cloud size={20} strokeWidth={1.75} className="text-muted-foreground" />
+      <Link
+        to="/storage"
+        className={cx(
+          '-ml-3.5 flex h-9 items-center gap-3.5 rounded-xl pl-3.5 font-display text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent',
+          onStorage && 'bg-primary-soft font-semibold text-primary-soft-foreground hover:bg-primary-soft',
+        )}
+      >
+        <Cloud size={20} strokeWidth={1.75} className={onStorage ? 'text-primary-soft-foreground' : 'text-muted-foreground'} />
         Storage
-      </div>
+      </Link>
       {share !== null && (
         <div className="mt-1 h-1 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={Math.round(share * 100)}>
           <div className={cx('h-full rounded-full', share > 0.9 ? 'bg-danger' : 'bg-primary')} style={{ width: `${Math.max(share * 100, 1)}%` }} />

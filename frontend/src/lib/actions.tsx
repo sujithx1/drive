@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Copy, Download, ExternalLink, FileUp, Sheet, HardDrive, History, Lock, FolderInput, Info, KeyRound, Link as LinkIcon, Palette, Pencil, RotateCcw, Share2, ShieldCheck, Star, StarOff, Trash2, UserRoundCog } from 'lucide-react';
@@ -111,7 +112,7 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
     const star: Actions['star'] = (items, on) => void each(items, (i) => api.star(i.id, on), on ? 'Starred' : 'Star removed');
     const restore: Actions['restore'] = (items) => void each(items, (i) => api.restore(i.id), `Restored ${itemsLabel(items)}`);
     const copyLink: Actions['copyLink'] = (item) => {
-      navigator.clipboard.writeText(appLink(item)).then(
+      copyText(appLink(item)).then(
         () => toast('Link copied. It works only for people with access.'),
         () => toast('Could not copy the link', 'error'),
       );

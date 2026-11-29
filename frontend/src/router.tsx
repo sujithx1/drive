@@ -1,25 +1,46 @@
 import { Outlet, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, type ComponentType } from 'react';
 import { Spinner } from './components/ui';
 import { getSession } from './api/client';
 import { AppShell } from './components/AppShell';
-import { Admin } from './pages/Admin';
-import { AdminLinks } from './pages/AdminLinks';
-import { AdminFiles } from './pages/AdminFiles';
-import { AuditLog } from './pages/AuditLog';
-import { Health } from './pages/Health';
-import { Account } from './pages/Account';
-import { AdminSessions } from './pages/AdminSessions';
-import { Integrations } from './pages/Integrations';
-import { Storage } from './pages/Storage';
-import { AdminRules } from './pages/AdminRules';
-import { PublicLink } from './pages/PublicLink';
 import { AuthCallback } from './pages/AuthCallback';
 import { DriveView } from './pages/DriveView';
-import { FilePage } from './pages/FilePage';
-import { Help } from './pages/Help';
 import { Home } from './pages/Home';
 import { SignIn } from './pages/SignIn';
+
+
+const Loading = () => (
+  <div className="flex h-full items-center justify-center">
+    <Spinner />
+  </div>
+);
+
+/** A page loaded only when someone opens it, so the first load stays small. */
+function page<P extends object>(load: () => Promise<ComponentType<P>>) {
+  const Lazy = lazy(async () => ({ default: await load() }));
+  return function Page(props: P) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Lazy {...props} />
+      </Suspense>
+    );
+  };
+}
+const Admin = page(() => import('./pages/Admin').then((m) => m.Admin));
+const AdminLinks = page(() => import('./pages/AdminLinks').then((m) => m.AdminLinks));
+const AdminFiles = page(() => import('./pages/AdminFiles').then((m) => m.AdminFiles));
+const AuditLog = page(() => import('./pages/AuditLog').then((m) => m.AuditLog));
+const Health = page(() => import('./pages/Health').then((m) => m.Health));
+const Account = page(() => import('./pages/Account').then((m) => m.Account));
+const AdminSessions = page(() => import('./pages/AdminSessions').then((m) => m.AdminSessions));
+const Integrations = page(() => import('./pages/Integrations').then((m) => m.Integrations));
+const Storage = page(() => import('./pages/Storage').then((m) => m.Storage));
+const AdminRules = page(() => import('./pages/AdminRules').then((m) => m.AdminRules));
+const PublicLink = page(() => import('./pages/PublicLink').then((m) => m.PublicLink));
+const FilePage = page(() => import('./pages/FilePage').then((m) => m.FilePage));
+const Help = page(() => import('./pages/Help').then((m) => m.Help));
+const MyStorage = page(() => import('./pages/MyStorage').then((m) => m.MyStorage));
+const Computers = page(() => import('./pages/Computers').then((m) => m.Computers));
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -90,11 +111,6 @@ const searchRoute = createRoute({
 // The editors are large: loaded only when someone opens a document or spreadsheet.
 const DocEditor = lazy(() => import('./editors/DocEditor').then((m) => ({ default: m.DocEditor })));
 const SheetEditor = lazy(() => import('./editors/SheetEditor').then((m) => ({ default: m.SheetEditor })));
-const Loading = () => (
-  <div className="flex h-full items-center justify-center">
-    <Spinner />
-  </div>
-);
 const docRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/doc/$docId',
@@ -130,6 +146,8 @@ const integrationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/
 const storageRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/storage', component: Storage });
 const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/admin/sessions', component: AdminSessions });
 const accountRoute = createRoute({ getParentRoute: () => appRoute, path: '/account', component: Account });
+const myStorageRoute = createRoute({ getParentRoute: () => appRoute, path: '/storage', component: MyStorage });
+const computersRoute = createRoute({ getParentRoute: () => appRoute, path: '/computers', component: Computers });
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const adminAuditRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -151,7 +169,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   callbackRoute,
   publicLinkRoute,
-  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, integrationsRoute, storageRoute, sessionsRoute, docRoute, sheetRoute]),
+  appRoute.addChildren([homeRoute, myRoute, sharedRoute, recentRoute, starredRoute, trashRoute, folderRoute, fileRoute, searchRoute, helpRoute, adminRoute, adminRulesRoute, adminLinksRoute, adminFilesRoute, adminHealthRoute, adminAuditRoute, accountRoute, myStorageRoute, computersRoute, integrationsRoute, storageRoute, sessionsRoute, docRoute, sheetRoute]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: false });

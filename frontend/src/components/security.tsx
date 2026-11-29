@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Mail, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -68,7 +69,7 @@ export function ShareLinkDialog({ item, onClose }: { item: Item; onClose: () => 
             <Input readOnly value={made} onFocus={(e) => e.currentTarget.select()} />
             <Button
               variant="primary"
-              onClick={() => navigator.clipboard.writeText(made).then(() => toast('Link copied'), () => toast('Could not copy', 'error'))}
+              onClick={() => copyText(made).then(() => toast('Link copied'), () => toast('Could not copy', 'error'))}
             >
               <Copy size={14} /> Copy link
             </Button>
@@ -397,7 +398,7 @@ export function RequestAccessDialog({ item, onClose }: { item: Pick<Item, 'id' |
           )}
           <p className="mb-3 rounded-md bg-hover p-3 text-[13px]">{text}</p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => navigator.clipboard.writeText(text).then(() => toast('Request copied'), () => toast('Could not copy', 'error'))}>
+            <Button onClick={() => copyText(text).then(() => toast('Request copied'), () => toast('Could not copy', 'error'))}>
               <Copy size={14} /> Copy request
             </Button>
             {owner?.email && (

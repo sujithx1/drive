@@ -41,6 +41,7 @@ driveRoutes.get('/drive/search', async (c) => {
 });
 
 driveRoutes.get('/drive/usage', async (c) => ok(c, await drive.usage(c.get('user'))));
+driveRoutes.get('/drive/largest', async (c) => ok(c, await drive.largestFiles(c.get('user'))));
 
 driveRoutes.get('/drive/nodes/:id', async (c) => {
   const d = await drive.itemDetails(c.req.param('id'), c.get('user'));
