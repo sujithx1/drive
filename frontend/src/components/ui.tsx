@@ -73,14 +73,14 @@ export function Input({ className, ...p }: React.ComponentProps<'input'>) {
 // ---------- dialog ----------
 
 /** A modal with a title, body and optional footer of buttons (shadcn/ui Dialog underneath). */
-export function Dialog({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Dialog({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl' }) {
   return (
     <UiDialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={cn('gap-0 rounded-[28px] border-0 bg-popover p-0 shadow-pop', wide ? 'sm:max-w-lg' : 'sm:max-w-sm')} aria-describedby={undefined}>
+      <DialogContent className={cn('max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-[28px] border-0 bg-popover p-0 shadow-pop', wide === 'xl' ? 'sm:max-w-3xl' : wide ? 'sm:max-w-lg' : 'sm:max-w-sm')} aria-describedby={undefined}>
         <DialogHeader className="px-6 pt-6 pb-4">
-          <DialogTitle className="font-display text-[24px] leading-tight font-normal">{title}</DialogTitle>
+          <DialogTitle className="font-display text-[24px] leading-tight font-normal break-words">{title}</DialogTitle>
         </DialogHeader>
-        <div className="px-6 pb-6">{children}</div>
+        <div className="min-w-0 overflow-y-auto px-6 pb-6">{children}</div>
         {footer && <DialogFooter className="px-6 pt-2 pb-6">{footer}</DialogFooter>}
       </DialogContent>
     </UiDialog>

@@ -362,11 +362,14 @@ export function RulesEditor({ nodeId }: { nodeId: string | null }) {
 
 export function RulesDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   return (
-    <Dialog wide title={`Access rules: ${item.name}`} onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
-      <p className="mb-3 text-[13px] text-muted-foreground">
+    <Dialog wide="xl" title="Access rules" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
+      <p className="mb-1 truncate text-[14px] font-medium" title={item.name}>
+        {item.name}
+      </p>
+      <p className="mb-4 text-[13px] text-muted-foreground">
         What each role may do with this {item.type === 'folder' ? 'folder and everything inside it' : 'item'}. Inherit = use the folder above, or the organisation default.
       </p>
-      <div className="-mx-1 max-w-[calc(100vw-4rem)]">
+      <div className="-mx-1 min-w-0">
         <RulesEditor nodeId={item.id} />
       </div>
     </Dialog>

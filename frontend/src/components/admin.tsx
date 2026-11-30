@@ -18,7 +18,7 @@ export function ActivityDialog({ item, onClose }: { item: Pick<Item, 'id' | 'nam
   const rows = useQuery({ queryKey: ['audit', filter], queryFn: () => api.audit(filter) });
   return (
     <Dialog
-      wide
+      wide="xl"
       title={`Activity: ${item.name}`}
       onClose={onClose}
       footer={

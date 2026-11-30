@@ -203,7 +203,7 @@ function Webhooks() {
 function DeliveryLog({ id, onClose }: { id: string; onClose: () => void }) {
   const rows = useQuery({ queryKey: ['deliveries', id], queryFn: () => api.webhookDeliveries(id), refetchInterval: 5000 });
   return (
-    <Dialog wide title="Deliveries" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
+    <Dialog wide="xl" title="Deliveries" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
       {rows.isLoading ? (
         <Spinner />
       ) : !rows.data?.length ? (
