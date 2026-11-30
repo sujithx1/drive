@@ -6,7 +6,7 @@ import { clearSession } from '../api/client';
 import { api } from '../api/drive';
 import { ActionsProvider, useActions } from '../lib/actions';
 import { bytes } from '../lib/format';
-import { ACCENTS, getAccent, getGlass, getTheme, setAccent, setGlass, setTheme, type Accent, type Theme } from '../lib/theme';
+import { ACCENTS, getAccent, getTheme, setAccent, setTheme, type Accent, type Theme } from '../lib/theme';
 import { addFolderUploads, addUploads, setUploadDoneHandler } from '../lib/uploads';
 import { CommandBox } from './CommandBox';
 import { DetailsPanel } from './DetailsPanel';
@@ -15,7 +15,6 @@ import { UploadTray } from './UploadTray';
 import { AdminConfirmHost } from './people-admin';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -397,7 +396,6 @@ function StorageMeter() {
 function SettingsMenu() {
   const [theme, setThemeState] = useState<Theme>(getTheme);
   const [accent, setAccentState] = useState<Accent>(getAccent);
-  const [glass, setGlassState] = useState(getGlass);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -444,17 +442,6 @@ function SettingsMenu() {
             <Moon /> Dark
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
-          checked={glass}
-          onSelect={(e) => e.preventDefault()}
-          onCheckedChange={(on) => {
-            setGlass(on === true);
-            setGlassState(on === true);
-          }}
-        >
-          Glass effect
-        </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

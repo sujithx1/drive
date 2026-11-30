@@ -9,11 +9,10 @@ import '@fontsource-variable/geist-mono';
 import '@fontsource-variable/roboto';
 import './index.css';
 import { router } from './router';
-import { applyAccent, applyGlass, applyTheme } from './lib/theme';
+import { applyAccent, applyTheme } from './lib/theme';
 
 applyTheme();
 applyAccent();
-applyGlass();
 
 const queryClient = new QueryClient({
   defaultOptions: {
