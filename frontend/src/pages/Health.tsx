@@ -21,7 +21,7 @@ export function Health() {
   ];
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
-      <h1 className="mb-4 text-[24px] leading-tight font-normal">Health</h1>
+      <h1 className="mb-4 text-[24px] leading-tight font-semibold">Health</h1>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([k, v]) => (
           <div key={k} className="rounded-xl border bg-card px-4 py-3">

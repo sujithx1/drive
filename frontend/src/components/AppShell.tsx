@@ -192,14 +192,13 @@ function Shell({ where }: { where: Target }) {
   }
 
   return (
-    <SidebarProvider open={open} onOpenChange={onOpenChange} className="h-svh min-h-0 flex-col bg-background">
-      <TopBar user={user} onHelp={(e) => menuAt(e, [
-        { label: 'Keyboard shortcuts', icon: <Keyboard size={15} />, onSelect: () => actions.ask({ kind: 'shortcuts' }) },
-        { label: 'User guide', icon: <HelpCircle size={15} />, onSelect: () => navigate({ to: '/help' }) },
-      ], true)} />
-      <div className="flex min-h-0 flex-1">
+    <SidebarProvider open={open} onOpenChange={onOpenChange} className="h-svh min-h-0 bg-background">
         <AppSidebar user={user} path={path} onNew={(e) => menuAt(e, newItems)} />
-        <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden bg-card md:mr-4 md:mb-4 md:rounded-2xl">
+        <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden bg-background">
+          <TopBar user={user} onHelp={(e) => menuAt(e, [
+            { label: 'Keyboard shortcuts', icon: <Keyboard size={15} />, onSelect: () => actions.ask({ kind: 'shortcuts' }) },
+            { label: 'User guide', icon: <HelpCircle size={15} />, onSelect: () => navigate({ to: '/help' }) },
+          ], true)} />
           {user.personal && (
             <div className="flex h-9 shrink-0 items-center justify-center gap-2 border-b text-[12px] font-medium text-muted-foreground">
               <MonitorSmartphone size={14} /> Personal device · view only, everything is watermarked
@@ -216,7 +215,6 @@ function Shell({ where }: { where: Target }) {
             )}
           </div>
         </SidebarInset>
-      </div>
 
       {/* Phone: Material bottom navigation and a + button above it. */}
       <nav className="fixed inset-x-0 bottom-0 z-20 grid h-20 grid-cols-4 bg-dock md:hidden" aria-label="Main">
@@ -244,25 +242,20 @@ function Shell({ where }: { where: Target }) {
 }
 
 /** The bar across the top: menu, logo, search, then help, settings and your account. */
+/** The bar over the content: menu (phone, or to fold the sidebar), search, then help, settings and your account. */
 function TopBar({ user, onHelp }: { user: { name: string; role: string }; onHelp: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   const { toggleSidebar } = useSidebar();
   return (
-    <header className="flex h-16 shrink-0 items-center gap-1 px-2 sm:pr-4">
-      <div className="flex shrink-0 items-center md:w-[calc(var(--sidebar-width)-0.5rem)]">
-        <button aria-label="Main menu" title="Main menu" onClick={toggleSidebar} className="flex size-12 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent">
-          <MenuIcon size={22} />
-        </button>
-        <Link to="/" className="hidden items-center gap-2 rounded-full py-1 pr-3 pl-1 md:flex">
-          <LogoMark size={40} />
-          <span className="font-display text-[22px] text-foreground/85">Drive</span>
-        </Link>
-      </div>
-      <div className="min-w-0 flex-1 md:max-w-[720px]">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 sm:px-6">
+      <button aria-label="Main menu" title="Main menu" onClick={toggleSidebar} className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent">
+        <MenuIcon size={20} />
+      </button>
+      <div className="min-w-0 flex-1 md:max-w-[640px]">
         <CommandBox />
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-0.5 pl-2">
-        <IconButton label="Support" onClick={onHelp} className="hidden size-10 sm:inline-flex">
-          <HelpCircle size={22} />
+        <IconButton label="Support" onClick={onHelp} className="hidden size-10 rounded-lg sm:inline-flex">
+          <HelpCircle size={20} />
         </IconButton>
         <SettingsMenu />
         <AccountMenu name={user.name} role={user.role} />
@@ -303,31 +296,38 @@ function AppSidebar({ user, path, onNew }: { user: { name: string; role: string;
     path === to || (to === '/my' && inFolder && target.root === 'my') || (to === '/shared' && inFolder && target.root === 'shared');
 
   return (
-    <Sidebar collapsible="offcanvas" className="md:top-16 md:h-[calc(100svh-4rem)] group-data-[side=left]:border-r-0">
-      <SidebarHeader className="pt-1 pr-4 pb-4 pl-2">
+    <Sidebar collapsible="offcanvas" className="group-data-[side=left]:border-r-0">
+      <SidebarHeader className="gap-4 px-3 pt-4 pb-4">
+        <Link to="/" className="flex items-center gap-2.5 px-1">
+          <LogoMark size={32} />
+          <span className="grid leading-tight">
+            <span className="text-[17px] font-semibold text-white">Drive</span>
+            <span className="font-mono text-[11px] tracking-wide text-sidebar-muted">MDS company files</span>
+          </span>
+        </Link>
         <button
           onClick={onNew}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-display text-[14px] font-semibold text-primary-foreground shadow-elev1 transition-shadow hover:shadow-pop"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-[filter] hover:brightness-110"
         >
-          <Plus size={20} strokeWidth={2.25} />
+          <Plus size={18} strokeWidth={2.25} />
           New
         </button>
       </SidebarHeader>
 
       <SidebarContent className="gap-0">
-        <SidebarGroup className="py-0 pr-4 pl-2">
+        <SidebarGroup className="px-3 py-0">
           <SidebarGroupContent>
             <NavItems items={mainNav} isActive={isActive} />
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup className="pt-3 pr-4 pl-2">
+        <SidebarGroup className="px-3 pt-4">
           <SidebarGroupContent>
             <StorageMeter />
           </SidebarGroupContent>
         </SidebarGroup>
         {user.role === 'admin' && (
-          <SidebarGroup className="pt-2 pr-4 pl-2">
-            <SidebarGroupLabel className="h-8 pl-4 font-display text-[12px] font-medium text-muted-foreground">Admin</SidebarGroupLabel>
+          <SidebarGroup className="px-3 pt-4">
+            <SidebarGroupLabel className="h-7 px-3 font-mono text-[11px] font-medium tracking-wide text-sidebar-muted">Admin</SidebarGroupLabel>
             <SidebarGroupContent>
               <NavItems items={adminNav} isActive={isActive} />
             </SidebarGroupContent>
@@ -347,10 +347,10 @@ function NavItems({ items, isActive }: { items: readonly { to: string; label: st
           <SidebarMenuButton
             asChild
             isActive={isActive(to)}
-            className="h-9 gap-3.5 rounded-xl pr-3 pl-3.5 font-display text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent data-[active=true]:bg-primary-soft data-[active=true]:font-semibold data-[active=true]:text-primary-soft-foreground data-[active=true]:hover:bg-primary-soft [&>svg]:size-5 [&>svg]:text-muted-foreground data-[active=true]:[&>svg]:text-primary-soft-foreground"
+            className="h-9 gap-3 rounded-lg px-3 text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-white data-[active=true]:bg-sidebar-active data-[active=true]:font-medium data-[active=true]:text-white data-[active=true]:hover:bg-sidebar-active [&>svg]:size-[18px] [&>svg]:text-sidebar-muted hover:[&>svg]:text-sidebar-foreground data-[active=true]:[&>svg]:text-white"
           >
             <Link to={to}>
-              <Icon size={20} strokeWidth={1.75} />
+              <Icon size={18} strokeWidth={1.75} />
               <span>{label}</span>
             </Link>
           </SidebarMenuButton>
@@ -368,25 +368,27 @@ function StorageMeter() {
   const { used, quota, files, inTrash } = usage.data;
   const share = quota ? Math.min(1, used / quota) : null;
   return (
-    <div className="pl-3.5" title={`${files} files${inTrash > 0 ? ` · ${bytes(inTrash)} in trash` : ''}`}>
+    <div title={`${files} files${inTrash > 0 ? ` · ${bytes(inTrash)} in trash` : ''}`}>
       <Link
         to="/storage"
         className={cx(
-          '-ml-3.5 flex h-9 items-center gap-3.5 rounded-xl pl-3.5 font-display text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent',
-          onStorage && 'bg-primary-soft font-semibold text-primary-soft-foreground hover:bg-primary-soft',
+          'flex h-9 items-center gap-3 rounded-lg px-3 text-[14px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-white',
+          onStorage && 'bg-sidebar-active font-medium text-white hover:bg-sidebar-active',
         )}
       >
-        <Cloud size={20} strokeWidth={1.75} className={onStorage ? 'text-primary-soft-foreground' : 'text-muted-foreground'} />
+        <Cloud size={18} strokeWidth={1.75} className={onStorage ? 'text-white' : 'text-sidebar-muted'} />
         Storage
       </Link>
-      {share !== null && (
-        <div className="mt-1 h-1 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={Math.round(share * 100)}>
-          <div className={cx('h-full rounded-full', share > 0.9 ? 'bg-danger' : 'bg-primary')} style={{ width: `${Math.max(share * 100, 1)}%` }} />
+      <div className="px-3">
+        {share !== null && (
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(share * 100)}>
+            <div className={cx('h-full rounded-full', share > 0.9 ? 'bg-danger' : 'bg-primary')} style={{ width: `${Math.max(share * 100, 1)}%` }} />
+          </div>
+        )}
+        <div className="mt-1.5 font-mono text-[11px] text-sidebar-muted tabular">
+          {bytes(used)}
+          {quota !== null ? ` of ${bytes(quota)}` : ' used'}
         </div>
-      )}
-      <div className="mt-1.5 text-[13px] text-muted-foreground tabular">
-        {bytes(used)}
-        {quota !== null ? ` of ${bytes(quota)} used` : ' used'}
       </div>
     </div>
   );

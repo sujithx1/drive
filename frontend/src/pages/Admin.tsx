@@ -47,7 +47,7 @@ export function Admin() {
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
       <div className="mb-6 flex flex-wrap items-end gap-4">
         <div className="min-w-0">
-          <h1 className="text-[24px] leading-tight font-normal">People</h1>
+          <h1 className="text-[24px] leading-tight font-semibold">People</h1>
           <p className="mt-1 font-mono text-[12px] text-muted-foreground tabular">
             {live.length} {live.length === 1 ? 'person' : 'people'} · {admins} admin{admins === 1 ? '' : 's'} · {off} with access off
           </p>

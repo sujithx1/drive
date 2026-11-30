@@ -106,7 +106,7 @@ export function CommandBox() {
 
   return (
     <div ref={wrap} className="relative w-full">
-      <Search size={20} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
+      <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-muted-foreground" />
       <input
         ref={input}
         value={q}
@@ -133,11 +133,11 @@ export function CommandBox() {
         }}
         placeholder="Search in Drive"
         aria-label="Search files and commands"
-        className={cx('h-12 w-full border-0 bg-secondary pr-14 pl-14 text-[16px] transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:bg-popover focus:shadow-pop focus:outline-none', open ? 'rounded-t-2xl rounded-b-none bg-popover shadow-pop' : 'rounded-2xl')}
+        className={cx('h-10 w-full border-0 bg-secondary pr-12 pl-11 text-[14px] transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:bg-popover focus:shadow-pop focus:outline-none', open ? 'rounded-t-lg rounded-b-none bg-popover shadow-pop' : 'rounded-lg')}
       />
-      {!open && <kbd className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-md border border-faint/50 px-1.5 font-mono text-[12px] text-muted-foreground sm:block">/</kbd>}
+      {!open && <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-faint/50 px-1.5 font-mono text-[12px] text-muted-foreground sm:block">/</kbd>}
       {open && (
-        <div className="absolute top-12 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-b-2xl border-t bg-popover py-2 shadow-pop" role="listbox">
+        <div className="absolute top-10 right-0 left-0 z-40 max-h-[60vh] overflow-y-auto rounded-b-lg border-t bg-popover py-2 shadow-pop" role="listbox">
           {rows.map((r, i) => (
             <button
               key={r.key}
@@ -149,7 +149,7 @@ export function CommandBox() {
                 done();
                 r.run();
               }}
-              className={cx('flex h-12 w-full items-center gap-4 px-5 text-left text-[14px]', i === active && 'bg-hover')}
+              className={cx('flex h-10 w-full items-center gap-3 px-4 text-left text-[14px]', i === active && 'bg-hover')}
             >
               <span className="flex w-4 justify-center text-muted-foreground">{r.icon}</span>
               <span className="min-w-0 flex-1 truncate">{r.label}</span>

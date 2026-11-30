@@ -31,7 +31,7 @@ export function AdminFiles() {
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[24px] leading-tight font-normal">Files</h1>
+        <h1 className="text-[24px] leading-tight font-semibold">Files</h1>
         <div className="ml-2 flex rounded-xl border border-line bg-card p-0.5 text-[13px]" role="tablist">
           {[false, true].map((t) => (
             <button

@@ -34,7 +34,7 @@ export function Computers() {
   return (
     <div className="px-4 pb-8 sm:px-6">
       <div className="flex min-h-16 items-center pt-2">
-        <h1 className="px-2 text-[24px] leading-tight font-normal">Computers</h1>
+        <h1 className="px-2 text-[24px] leading-tight font-semibold">Computers</h1>
       </div>
       <p className="mb-6 max-w-2xl px-2 text-[14px] text-muted-foreground">
         Open Drive as a network drive in File Explorer or Finder. Each computer signs in with its own app password, so you can disconnect one without affecting the others.

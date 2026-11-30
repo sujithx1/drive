@@ -4,7 +4,7 @@ import { RulesEditor } from '../components/security';
 export function AdminRules() {
   return (
     <div className="mx-auto max-w-4xl px-3 py-5 sm:px-6">
-      <h1 className="mb-2 text-[24px] leading-tight font-normal">Access rules</h1>
+      <h1 className="mb-2 text-[24px] leading-tight font-semibold">Access rules</h1>
       <p className="mb-5 max-w-2xl text-[13px] text-muted-foreground">
         What each role may do everywhere. Sharing decides who sees an item and as which role; these rules decide what that role may do with it. A rule on a folder (••• › Access rules…) wins over these, and a rule for one person wins over the rule for their role.
         Built-in: owners may do everything except external links; editors may edit; viewers may only view.

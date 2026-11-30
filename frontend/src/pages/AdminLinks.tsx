@@ -12,7 +12,7 @@ export function AdminLinks() {
   const links = useQuery({ queryKey: ['admin-links'], queryFn: api.allExternalLinks });
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
-      <h1 className="mb-2 text-[24px] leading-tight font-normal">External links</h1>
+      <h1 className="mb-2 text-[24px] leading-tight font-semibold">External links</h1>
       <p className="mb-4 max-w-2xl text-[13px] text-muted-foreground">
         View links people made for someone outside the company. Links are off until you allow External links for a role under Access rules (for everyone, or for one folder).
       </p>

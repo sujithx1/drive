@@ -30,7 +30,7 @@ export function Storage() {
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
       <div className="mb-2 flex items-center gap-3">
-        <h1 className="text-[24px] leading-tight font-normal">Storage</h1>
+        <h1 className="text-[24px] leading-tight font-semibold">Storage</h1>
         <Button className="ml-auto" onClick={() => setAdding(true)}>
           <Plus size={14} /> Add pool
         </Button>

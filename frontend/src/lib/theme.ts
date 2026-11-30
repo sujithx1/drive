@@ -1,12 +1,12 @@
-/** Light, dark or the system's choice, remembered in this browser. */
+/** Light, dark or the system's choice, remembered in this browser. Dark until someone picks. */
 export type Theme = 'system' | 'light' | 'dark';
 
 export const getTheme = (): Theme => {
   try {
     const t = localStorage.getItem('drive:theme');
-    return t === 'light' || t === 'dark' ? t : 'system';
+    return t === 'light' || t === 'dark' || t === 'system' ? t : 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 };
 
@@ -27,8 +27,7 @@ if (typeof window !== 'undefined') {
 
 export function setTheme(t: Theme) {
   try {
-    if (t === 'system') localStorage.removeItem('drive:theme');
-    else localStorage.setItem('drive:theme', t);
+    localStorage.setItem('drive:theme', t);
   } catch {
     /* ignore */
   }
@@ -37,7 +36,8 @@ export function setTheme(t: Theme) {
 
 /** The accent palette (index.css has one block per name), remembered in this browser. */
 export const ACCENTS = [
-  { id: 'ocean', label: 'Blue', swatch: '#0b57d0' },
+  { id: 'ocean', label: 'Blue', swatch: 'oklch(0.5 0.17 258)' },
+  { id: 'teal', label: 'Teal', swatch: 'oklch(0.47 0.085 200)' },
   { id: 'emerald', label: 'Green', swatch: 'oklch(0.5 0.12 155)' },
   { id: 'violet', label: 'Purple', swatch: 'oklch(0.5 0.18 290)' },
   { id: 'rose', label: 'Red', swatch: 'oklch(0.52 0.18 15)' },

@@ -480,7 +480,7 @@ export function FileList({
                         )}
                         <ScanChip status={item.scanStatus} />
                       </span>
-                      <span className="truncate text-[12px] text-muted-foreground tabular sm:hidden">
+                      <span className="truncate font-mono text-[11.5px] text-muted-foreground tabular sm:hidden">
                         {trash ? "Trashed" : showOpened ? "Opened" : "Modified"}{" "}
                         {when(date(item))}
                         {item.type === "file" && ` · ${bytes(item.size)}`}
@@ -498,12 +498,12 @@ export function FileList({
                     )}
                   </span>
                   <span
-                    className="text-[14px] text-muted-foreground tabular max-sm:hidden"
+                    className="font-mono text-[12.5px] text-muted-foreground tabular max-sm:hidden"
                     title={fullDate(date(item))}
                   >
                     {when(date(item))}
                   </span>
-                  <span className="text-[14px] text-muted-foreground tabular max-sm:hidden">
+                  <span className="font-mono text-[12.5px] text-muted-foreground tabular max-sm:hidden">
                     {item.type === "file" ? bytes(item.size) : "—"}
                   </span>
                   <span className="flex items-center justify-end">

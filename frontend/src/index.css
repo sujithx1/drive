@@ -5,124 +5,128 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Drive theme: the Google Drive layout on Material Design 3 tokens. A pale blue-grey page, a white
- * content sheet, blue for actions, light blue for the selected row and nav item. Colour lives in
- * the file-type icons, not the chrome.
+ * Drive theme: a records room kept in order. Warm paper surfaces, a dark ink sidebar, one accent
+ * (blue by default; dark mode is the default theme) for actions and selection, colour reserved for file kinds and folder tabs.
  * Token names follow shadcn/ui; the older app names are aliases below.
  */
 :root {
   --radius: 0.75rem;
 
-  --background: #f8fafd;
-  --foreground: #1f1f1f;
+  --background: #f7f6f2;
+  --foreground: #1d1c1a;
   --card: #ffffff;
-  --card-foreground: #1f1f1f;
+  --card-foreground: #1d1c1a;
   --popover: #ffffff;
-  --popover-foreground: #1f1f1f;
+  --popover-foreground: #1d1c1a;
 
-  --primary: #0b57d0;
+  --primary: oklch(0.5 0.17 258);
   --primary-foreground: #ffffff;
-  /* Selected nav item, selected row, active chip. */
-  --primary-soft: #c2e7ff;
-  --primary-soft-foreground: #001d35;
+  /* Selected row and nav item, active chip. */
+  --primary-soft: oklch(0.93 0.035 258);
+  --primary-soft-foreground: oklch(0.3 0.1 260);
   --brand: var(--primary);
 
-  /* Search bar, tonal fills. */
-  --secondary: #e9eef6;
-  --secondary-foreground: #1f1f1f;
-  /* Grid cards, suggested folder cards. */
-  --muted: #f0f4f9;
-  --muted-hover: #e1e5ea;
-  --muted-foreground: #444746;
-  --faint: #747775;
-  --accent: rgba(31, 31, 31, 0.07);
-  --accent-foreground: #1f1f1f;
+  /* Search field, tonal fills. */
+  --secondary: #efede7;
+  --secondary-foreground: #1d1c1a;
+  /* Folder and grid cards. */
+  --muted: #f1efea;
+  --muted-hover: #e8e5de;
+  --muted-foreground: #5d5a54;
+  --faint: #8b877f;
+  --accent: rgba(29, 28, 26, 0.06);
+  --accent-foreground: #1d1c1a;
 
-  --destructive: #b3261e;
-  --danger-soft: #f9dedc;
+  --destructive: #b42318;
+  --danger-soft: #fbe3e1;
 
-  --border: #e1e3e1;
-  --input: #747775;
-  --ring: #0b57d0;
+  --border: #e5e2db;
+  --input: #8b877f;
+  --ring: var(--primary);
 
-  --sidebar: #f8fafd;
-  --sidebar-foreground: #1f1f1f;
+  /* The ink sidebar. */
+  --sidebar: #15181e;
+  --sidebar-foreground: #c9ccd3;
+  --sidebar-muted: #7f8592;
   --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: rgba(31, 31, 31, 0.07);
-  --sidebar-accent-foreground: #1f1f1f;
-  --sidebar-border: #e1e3e1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 255, 255, 0.07);
+  --sidebar-active: color-mix(in oklch, var(--primary) 34%, #15181e);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: var(--ring);
 
   /* The phone bottom navigation bar. */
-  --dock: #f0f4f9;
+  --dock: #ffffff;
 
-  /* Material elevation 1 (New button, + button) and 2 (menus). */
-  --elev1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
-  --pop: 0 2px 6px 2px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3);
+  /* Elevation 1 (New button, + button) and 2 (menus). */
+  --elev1: 0 1px 2px rgba(20, 18, 14, 0.25), 0 1px 3px 1px rgba(20, 18, 14, 0.1);
+  --pop: 0 2px 6px 2px rgba(20, 18, 14, 0.12), 0 1px 2px rgba(20, 18, 14, 0.25);
   --soft: 0 0 0 0 transparent;
   color-scheme: light;
 }
 
 .dark {
-  --background: #131314;
-  --foreground: #e3e3e3;
-  --card: #1e1f20;
-  --card-foreground: #e3e3e3;
-  --popover: #282a2c;
-  --popover-foreground: #e3e3e3;
+  --background: #16181c;
+  --foreground: #e6e4df;
+  --card: #1d2025;
+  --card-foreground: #e6e4df;
+  --popover: #252830;
+  --popover-foreground: #e6e4df;
 
-  --primary: #a8c7fa;
-  --primary-foreground: #062e6f;
-  --primary-soft: #004a77;
-  --primary-soft-foreground: #c2e7ff;
+  --primary: oklch(0.8 0.1 258);
+  --primary-foreground: oklch(0.25 0.08 260);
+  --primary-soft: oklch(0.36 0.07 258);
+  --primary-soft-foreground: oklch(0.92 0.04 258);
 
-  --secondary: #282a2c;
-  --secondary-foreground: #e3e3e3;
-  --muted: #282a2c;
-  --muted-hover: #37393b;
-  --muted-foreground: #c4c7c5;
-  --faint: #8e918f;
-  --accent: rgba(227, 227, 227, 0.08);
-  --accent-foreground: #e3e3e3;
+  --secondary: #23262c;
+  --secondary-foreground: #e6e4df;
+  --muted: #22252b;
+  --muted-hover: #2b2e35;
+  --muted-foreground: #b0aca4;
+  --faint: #827e77;
+  --accent: rgba(230, 228, 223, 0.07);
+  --accent-foreground: #e6e4df;
 
   --destructive: #f2b8b5;
-  --danger-soft: #601410;
+  --danger-soft: #5c1a14;
 
-  --border: #444746;
-  --input: #8e918f;
-  --ring: #a8c7fa;
+  --border: #33363d;
+  --input: #827e77;
 
-  --sidebar: #131314;
-  --sidebar-foreground: #e3e3e3;
-  --sidebar-accent: rgba(227, 227, 227, 0.08);
-  --sidebar-accent-foreground: #e3e3e3;
-  --sidebar-border: #444746;
+  --sidebar: #0f1114;
+  --sidebar-foreground: #c4c7ce;
+  --sidebar-muted: #767c88;
+  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-active: color-mix(in oklch, var(--primary) 26%, #0f1114);
+  --sidebar-border: rgba(255, 255, 255, 0.06);
 
-  --dock: #1e1f20;
+  --dock: #1d2025;
 
-  --elev1: 0 1px 3px 1px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --pop: 0 2px 6px 2px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elev1: 0 1px 3px 1px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --pop: 0 2px 6px 2px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 
 /* Other accent colours, picked in the settings menu (lib/theme.ts sets data-accent on <html>). */
-:root[data-accent='emerald'] { --primary: oklch(0.5 0.12 155); --primary-soft: oklch(0.91 0.06 155); --primary-soft-foreground: oklch(0.25 0.06 155); --ring: var(--primary); }
-:root[data-accent='violet'] { --primary: oklch(0.5 0.18 290); --primary-soft: oklch(0.92 0.05 290); --primary-soft-foreground: oklch(0.27 0.1 290); --ring: var(--primary); }
-:root[data-accent='rose'] { --primary: oklch(0.52 0.18 15); --primary-soft: oklch(0.92 0.05 15); --primary-soft-foreground: oklch(0.28 0.09 15); --ring: var(--primary); }
-:root[data-accent='amber'] { --primary: oklch(0.52 0.12 60); --primary-soft: oklch(0.92 0.06 75); --primary-soft-foreground: oklch(0.3 0.07 60); --ring: var(--primary); }
-:root[data-accent='ink'] { --primary: #1f1f1f; --primary-soft: #e3e3e3; --primary-soft-foreground: #1f1f1f; --ring: var(--primary); }
-.dark[data-accent='emerald'] { --primary: oklch(0.82 0.1 155); --primary-foreground: oklch(0.25 0.05 155); --primary-soft: oklch(0.38 0.07 155); --primary-soft-foreground: oklch(0.92 0.05 155); }
-.dark[data-accent='violet'] { --primary: oklch(0.82 0.09 290); --primary-foreground: oklch(0.27 0.1 290); --primary-soft: oklch(0.38 0.09 290); --primary-soft-foreground: oklch(0.92 0.04 290); }
-.dark[data-accent='rose'] { --primary: oklch(0.82 0.09 15); --primary-foreground: oklch(0.28 0.09 15); --primary-soft: oklch(0.38 0.09 15); --primary-soft-foreground: oklch(0.92 0.04 15); }
+:root[data-accent='teal'] { --primary: oklch(0.47 0.085 200); --primary-soft: oklch(0.93 0.035 200); --primary-soft-foreground: oklch(0.3 0.06 205); }
+:root[data-accent='emerald'] { --primary: oklch(0.5 0.12 155); --primary-soft: oklch(0.92 0.05 155); --primary-soft-foreground: oklch(0.28 0.06 155); }
+:root[data-accent='violet'] { --primary: oklch(0.5 0.18 290); --primary-soft: oklch(0.93 0.04 290); --primary-soft-foreground: oklch(0.3 0.1 290); }
+:root[data-accent='rose'] { --primary: oklch(0.52 0.18 15); --primary-soft: oklch(0.93 0.04 15); --primary-soft-foreground: oklch(0.3 0.09 15); }
+:root[data-accent='amber'] { --primary: oklch(0.52 0.12 60); --primary-soft: oklch(0.93 0.05 75); --primary-soft-foreground: oklch(0.32 0.07 60); }
+:root[data-accent='ink'] { --primary: #1d1c1a; --primary-soft: #e8e5de; --primary-soft-foreground: #1d1c1a; }
+.dark[data-accent='teal'] { --primary: oklch(0.78 0.09 200); --primary-foreground: oklch(0.22 0.04 205); --primary-soft: oklch(0.34 0.05 205); --primary-soft-foreground: oklch(0.92 0.04 200); }
+.dark[data-accent='emerald'] { --primary: oklch(0.82 0.1 155); --primary-foreground: oklch(0.25 0.05 155); --primary-soft: oklch(0.36 0.06 155); --primary-soft-foreground: oklch(0.92 0.05 155); }
+.dark[data-accent='violet'] { --primary: oklch(0.82 0.09 290); --primary-foreground: oklch(0.27 0.1 290); --primary-soft: oklch(0.38 0.08 290); --primary-soft-foreground: oklch(0.92 0.04 290); }
+.dark[data-accent='rose'] { --primary: oklch(0.82 0.09 15); --primary-foreground: oklch(0.28 0.09 15); --primary-soft: oklch(0.38 0.08 15); --primary-soft-foreground: oklch(0.92 0.04 15); }
 .dark[data-accent='amber'] { --primary: oklch(0.84 0.1 75); --primary-foreground: oklch(0.3 0.07 60); --primary-soft: oklch(0.4 0.07 60); --primary-soft-foreground: oklch(0.93 0.05 75); }
-.dark[data-accent='ink'] { --primary: #e3e3e3; --primary-foreground: #1f1f1f; --primary-soft: #444746; --primary-soft-foreground: #e3e3e3; }
+.dark[data-accent='ink'] { --primary: #e6e4df; --primary-foreground: #1d1c1a; --primary-soft: #3a3d44; --primary-soft-foreground: #e6e4df; }
 
 @theme inline {
-  --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Titles, navigation and buttons: a rounded geometric face in the spirit of Material's display type. */
-  --font-display: 'Plus Jakarta Sans Variable', 'Roboto Variable', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 4px);
@@ -157,6 +161,8 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-dock: var(--dock);

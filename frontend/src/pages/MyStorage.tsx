@@ -29,7 +29,7 @@ export function MyStorage() {
     <SelectionSlotProvider>
       <div className="px-4 pb-8 sm:px-6">
         <div className="flex min-h-16 items-center pt-2">
-          <h1 className="px-2 text-[24px] leading-tight font-normal">Storage</h1>
+          <h1 className="px-2 text-[24px] leading-tight font-semibold">Storage</h1>
         </div>
 
         {!u ? (

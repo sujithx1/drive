@@ -12,7 +12,7 @@ import { fullDate, when } from '../lib/format';
 export function Integrations() {
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
-      <h1 className="mb-5 text-[24px] leading-tight font-normal">API keys &amp; webhooks</h1>
+      <h1 className="mb-5 text-[24px] leading-tight font-semibold">API keys &amp; webhooks</h1>
       <ApiKeys />
       <Webhooks />
     </div>

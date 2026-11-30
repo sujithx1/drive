@@ -289,6 +289,13 @@ export function DriveView(where: Where) {
                 kind === "my" && canAdd ? (at) => setRootMenu(at) : undefined
               }
             />
+            {list.data && (
+              <span className="font-mono text-[12px] text-muted-foreground tabular">
+                {items.length === (list.data.items.length ?? 0)
+                  ? `${items.length} ${items.length === 1 ? "item" : "items"}`
+                  : `${items.length} of ${list.data.items.length}`}
+              </span>
+            )}
           </div>
           <div className="mb-2 flex min-h-10 flex-wrap items-center gap-2">
             <SelectionSlot>
@@ -503,7 +510,7 @@ function Heading({
   onFolderMenu: (at: { x: number; y: number }) => void;
   onRootMenu?: (at: { x: number; y: number }) => void;
 }) {
-  const title = "text-[24px] leading-tight font-normal";
+  const title = "text-[24px] leading-tight font-semibold";
   const pill =
     "flex h-10 min-w-0 items-center gap-1 rounded-full px-3 -ml-1 transition-colors hover:bg-accent";
   const at = (e: React.MouseEvent<HTMLElement>) => {

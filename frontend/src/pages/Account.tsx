@@ -28,7 +28,7 @@ export function Account() {
 
   return (
     <div className="mx-auto max-w-3xl px-3 py-5 sm:px-6">
-      <h1 className="mb-5 text-[24px] leading-tight font-normal">Profile &amp; security</h1>
+      <h1 className="mb-5 text-[24px] leading-tight font-semibold">Profile &amp; security</h1>
 
       <section className="mb-6 rounded-xl border bg-card p-4">
         <div className="mb-4 flex items-center gap-3">

@@ -51,7 +51,7 @@ export function Home() {
     [setTarget],
   );
 
-  // Suggested folders: the folders you touched most lately, yours and shared with you.
+  // Recent folders: the folders that changed most lately, yours and shared with you.
   const folders = [
     ...(mine.data?.items ?? [])
       .filter((i) => i.type === "folder")
@@ -72,7 +72,7 @@ export function Home() {
     <SelectionSlotProvider>
       <div className="px-4 pb-8 sm:px-6">
         <div className="flex min-h-16 items-center gap-2 pt-2">
-          <h1 className="px-2 text-[24px] leading-tight font-normal">Home</h1>
+          <h1 className="px-2 text-[24px] leading-tight font-semibold">Home</h1>
           <span className="ml-auto">
             <LayoutSwitch layout={layout} onChange={setLayout} />
           </span>
@@ -89,7 +89,7 @@ export function Home() {
         </div>
 
         {folders.length > 0 && (
-          <Section title="Suggested folders">
+          <Section title="Recent folders">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] sm:gap-3">
               {folders.map(({ f, where }) => (
                 <FolderCard key={f.id} folder={f} where={where} />
@@ -98,7 +98,7 @@ export function Home() {
           </Section>
         )}
 
-        <Section title="Suggested files">
+        <Section title="Recently opened">
           {recent.isLoading ? (
             <div className="flex justify-center py-12">
               <Spinner />
@@ -171,7 +171,7 @@ function FolderCard({ folder, where }: { folder: Item; where: string }) {
   );
 }
 
-/** A heading that folds its section away, like Drive's "Suggested folders ▾". */
+/** A heading that folds its section away ("Recent folders ▾"). */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true);
   return (

@@ -16,7 +16,7 @@ export function AdminSessions() {
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6">
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-[24px] leading-tight font-normal">Sessions</h1>
+        <h1 className="text-[24px] leading-tight font-semibold">Sessions</h1>
         <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by person or device" className="ml-auto w-56" />
       </div>
       <p className="mb-4 max-w-2xl text-[13px] text-muted-foreground">

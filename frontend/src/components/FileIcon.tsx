@@ -17,7 +17,7 @@ export const FOLDER_COLORS: { id: string; label: string; hex: string }[] = [
   { id: 'purple', label: 'Purple', hex: '#9334e6' },
   { id: 'pink', label: 'Pink', hex: '#e52592' },
 ];
-export const DEFAULT_FOLDER = '#f0a63a';
+export const DEFAULT_FOLDER = '#dcae57';
 const folderHex = (c?: string | null) => FOLDER_COLORS.find((f) => f.id === c)?.hex ?? DEFAULT_FOLDER;
 
 /** One colour per kind of file, so a list is easy to scan. */
@@ -64,10 +64,7 @@ function glyphOf(item: IconItem): Glyph {
 
 /** The file-type icon used in lists, menus and cards. Folders are filled grey. */
 export function FileIcon({ item, size = 20 }: { item: IconItem; size?: number }) {
-  if (item.type === 'folder') {
-    const Icon = item.vaultId ? FolderLock : Folder;
-    return <Icon size={size} className="shrink-0" style={{ color: folderHex(item.color) }} fill="currentColor" stroke="currentColor" strokeWidth={1.5} />;
-  }
+  if (item.type === 'folder') return <ManilaFolder color={folderHex(item.color)} size={size} locked={!!item.vaultId} />;
   const g = glyphOf(item);
   const box = Math.round(size * 0.84);
   return (
@@ -154,5 +151,25 @@ export function FileThumb({ item, size = 44 }: { item: IconItem & { name?: strin
         {label}
       </span>
     </span>
+  );
+}
+
+/**
+ * A file folder seen from the front: the back panel with its tab in a deeper shade, the front
+ * panel in the folder's colour, a vault lock when it is encrypted. Drive's signature icon.
+ */
+export function ManilaFolder({ color, size = 20, locked }: { color: string; size?: number; locked?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className="shrink-0">
+      <path d="M2.5 6.2A1.7 1.7 0 0 1 4.2 4.5h4.9c.45 0 .88.18 1.2.5l1.4 1.5h8.1a1.7 1.7 0 0 1 1.7 1.7v10.1a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7z" fill={`color-mix(in oklch, ${color} 72%, black)`} />
+      <path d="M2.5 9.6a1.7 1.7 0 0 1 1.7-1.7h15.6a1.7 1.7 0 0 1 1.7 1.7v8.7a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7z" fill={color} />
+      <path d="M4.2 8.4h15.6" stroke="white" strokeOpacity="0.35" strokeWidth="0.8" strokeLinecap="round" />
+      {locked && (
+        <g fill="white">
+          <rect x="9.6" y="12.6" width="4.8" height="3.8" rx="0.8" />
+          <path d="M10.6 12.8v-1a1.4 1.4 0 0 1 2.8 0v1" fill="none" stroke="white" strokeWidth="1" />
+        </g>
+      )}
+    </svg>
   );
 }

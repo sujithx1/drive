@@ -68,7 +68,7 @@ export function Help() {
         ))}
       </nav>
       <article className="min-w-0 flex-1">
-        <h1 className="mb-6 text-[24px] leading-tight font-normal">Using Drive</h1>
+        <h1 className="mb-6 text-[24px] leading-tight font-semibold">Using Drive</h1>
         {sections.map((s) => (
           <section key={s.id} id={s.id} className="mb-8 scroll-mt-6">
             <h2 className="mb-2 text-[16px] font-medium">{s.title}</h2>
