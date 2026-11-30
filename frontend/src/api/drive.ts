@@ -173,6 +173,9 @@ export const api = {
   usage: () =>
     http.get<{ used: number; files: number; inTrash: number; storage: 'local' | 's3'; quota: number | null; byKind?: Record<string, { bytes: number; count: number }> }>('/drive/usage'),
   largest: () => http.get<Item[]>('/drive/largest'),
+  /** Small content preview for grid cards; not recorded as opening the file. */
+  preview: (id: string) =>
+    http.get<{ kind: 'sheet'; rows: string[][] } | { kind: 'doc'; blocks: { t: 'h' | 'p' | 'li'; text: string }[] } | null>(`/drive/nodes/${id}/preview`),
   setColor: (id: string, color: string | null) => http.patch<Item>(`/drive/nodes/${id}`, { color }),
 
   createFolder: (name: string, parentId: string | null) => http.post<Item>('/drive/folders', { name, parentId }),

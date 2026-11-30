@@ -4,6 +4,7 @@ import { fileToken, zipToken } from '../auth/links';
 import { env } from '../config/env';
 import * as chunked from '../services/chunked';
 import * as drive from '../services/drive';
+import * as previews from '../services/previews';
 import { AppError, badRequest, ok } from '../utils/response';
 import { audit } from '../services/audit';
 import { parseBody } from '../utils/validate';
@@ -42,6 +43,8 @@ driveRoutes.get('/drive/search', async (c) => {
 
 driveRoutes.get('/drive/usage', async (c) => ok(c, await drive.usage(c.get('user'))));
 driveRoutes.get('/drive/largest', async (c) => ok(c, await drive.largestFiles(c.get('user'))));
+/** A small content preview for grid cards (not recorded as opening the file). */
+driveRoutes.get('/drive/nodes/:id/preview', async (c) => ok(c, await previews.preview(c.req.param('id'), c.get('user'))));
 
 driveRoutes.get('/drive/nodes/:id', async (c) => {
   const d = await drive.itemDetails(c.req.param('id'), c.get('user'));

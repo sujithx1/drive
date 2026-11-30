@@ -28,6 +28,7 @@ import { bytes, fullDate, when } from "../lib/format";
 import { useActions } from "../lib/actions";
 import { canDrop, dragSource, droppedIds, moveItems } from "../lib/dragmove";
 import { FileIcon } from "./FileIcon";
+import { ContentThumb, hasContentPreview } from "./ContentThumb";
 import { Avatar } from "./dialogs";
 import { IconButton, Menu, cx, useToast } from "./ui";
 import { createPortal } from "react-dom";
@@ -633,6 +634,8 @@ export function FileList({
                           loading="lazy"
                           className="h-full w-full object-cover"
                         />
+                      ) : hasContentPreview(item) ? (
+                        <ContentThumb item={item} fallback={<FileIcon item={item} size={64} />} />
                       ) : (
                         <FileIcon item={item} size={64} />
                       )}
