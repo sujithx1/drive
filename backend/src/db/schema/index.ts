@@ -1,9 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
+/** New ids are UUIDv7 (time-ordered, so new rows sit together in indexes). Needs Postgres 18. */
+const uuidv7 = sql`uuidv7()`;
+
 /** People who can use the drive. Created on their first MDS sign-in (or added by an admin). */
 export const users = pgTable('users', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey().default(uuidv7),
   mdsUserId: text('mds_user_id').unique(),
   phone: text('phone').unique(),
   name: text('name').notNull().default(''),
@@ -25,7 +28,7 @@ export const users = pgTable('users', {
 export const nodes = pgTable(
   'nodes',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     ownerId: uuid('owner_id').notNull().references(() => users.id),
     parentId: uuid('parent_id').references((): AnyPgColumn => nodes.id, { onDelete: 'cascade' }),
     /** 'folder' | 'file' | 'link' (a saved web address) | 'doc' (document) | 'sheet' (spreadsheet) */
@@ -97,7 +100,7 @@ export const nodeOpens = pgTable(
 export const rules = pgTable(
   'rules',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     nodeId: uuid('node_id').references(() => nodes.id, { onDelete: 'cascade' }),
     /** 'role' (subject = viewer | editor | owner) or 'user' (subject = user id). */
     subjectType: text('subject_type').notNull(),
@@ -117,7 +120,7 @@ export const rules = pgTable(
 export const sessions = pgTable(
   'sessions',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     sessionHash: text('session_hash').notNull().unique(),
     personal: boolean('personal').notNull().default(false),
@@ -136,7 +139,7 @@ export const sessions = pgTable(
 export const externalLinks = pgTable(
   'external_links',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     nodeId: uuid('node_id').notNull().references(() => nodes.id, { onDelete: 'cascade' }),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     tokenHash: text('token_hash').notNull().unique(),
@@ -164,7 +167,7 @@ export const settings = pgTable('settings', {
 export const auditLog = pgTable(
   'audit_log',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
     actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
     actorName: text('actor_name'),
@@ -189,7 +192,7 @@ export const vaults = pgTable('vaults', {
 
 /** App passwords for the mapped drive (WebDAV): one per device, shown once. */
 export const appPasswords = pgTable('app_passwords', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey().default(uuidv7),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   hash: text('hash').notNull(),
@@ -200,7 +203,7 @@ export const appPasswords = pgTable('app_passwords', {
 
 /** API keys for other systems: a key acts as the person who made it. */
 export const apiKeys = pgTable('api_keys', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey().default(uuidv7),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   prefix: text('prefix').notNull(),
@@ -212,7 +215,7 @@ export const apiKeys = pgTable('api_keys', {
 
 /** Webhooks: Drive calls these addresses when things happen (signed with the secret). */
 export const webhooks = pgTable('webhooks', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey().default(uuidv7),
   url: text('url').notNull(),
   secret: text('secret').notNull(),
   events: text('events').array().notNull(),
@@ -224,7 +227,7 @@ export const webhooks = pgTable('webhooks', {
 export const webhookDeliveries = pgTable(
   'webhook_deliveries',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     webhookId: uuid('webhook_id').notNull().references(() => webhooks.id, { onDelete: 'cascade' }),
     event: text('event').notNull(),
     payload: jsonb('payload').notNull(),
@@ -266,7 +269,7 @@ export const contents = pgTable('contents', {
 export const contentVersions = pgTable(
   'content_versions',
   {
-    id: uuid('id').primaryKey().defaultRandom(),
+    id: uuid('id').primaryKey().default(uuidv7),
     nodeId: uuid('node_id').notNull().references(() => nodes.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     data: jsonb('data').notNull(),

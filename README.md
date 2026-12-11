@@ -85,7 +85,7 @@ Open http://localhost:4900 and sign in with MDS. Put your mobile number in `BOOT
 
 | Setting | What it does |
 |---|---|
-| `DATABASE_URL` | Postgres. The database is created on the first migrate if it is missing |
+| `DATABASE_URL` | Postgres **18 or newer** (new ids are UUIDv7 from its `uuidv7()`). The database is created on the first migrate if it is missing |
 | `PORT` | API port (4800) |
 | `MDS_AUTH_URL` | MDS auth API base, including `/api/v1` |
 | `AUTH_CLIENT_ID` | This app's client name in MDS auth |

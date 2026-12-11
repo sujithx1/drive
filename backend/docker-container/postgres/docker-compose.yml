@@ -19,7 +19,8 @@ name: drive-postgres
 services:
   postgres:
     container_name: drive-postgres
-    image: postgres:17-alpine
+    # Drive needs Postgres 18 or newer (new ids come from its uuidv7()).
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -27,7 +28,8 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
-      - ./data:/var/lib/postgresql/data
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker.
+      - ./data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d drive"]
       interval: 10s

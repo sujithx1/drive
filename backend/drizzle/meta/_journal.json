@@ -64,6 +64,13 @@
       "when": 1795867308832,
       "tag": "0008_folder_color",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796985822368,
+      "tag": "0009_uuidv7",
+      "breakpoints": true
     }
   ]
 }

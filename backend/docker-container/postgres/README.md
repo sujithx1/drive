@@ -7,7 +7,7 @@ file names, sharing, versions, comments on files, the audit log and settings.
 
 ## Why Drive uses it
 
-Drive cannot run without a database. This folder is only an easy way to get one: a Postgres 17
+Drive cannot run without a database. This folder is only an easy way to get one: a Postgres 18
 in Docker, on port 5433 (so it does not clash with a Postgres you may already have on 5432).
 
 ## Do I need this folder?
@@ -15,7 +15,7 @@ in Docker, on port 5433 (so it does not clash with a Postgres you may already ha
 | Your case | What to do |
 |---|---|
 | Your computer or server has no Postgres | Use this folder |
-| You already have a Postgres (on the server, or a hosted one) | Skip this folder. Create a database called `drive` there and put its address in `backend/.env` as `DATABASE_URL` |
+| You already have a Postgres **18 or newer** (on the server, or a hosted one) | Skip this folder. Create a database called `drive` there and put its address in `backend/.env` as `DATABASE_URL` |
 
 ## Start
 
@@ -36,6 +36,19 @@ changing `.env` later does not change it.
 
 Use the same password in both. `localhost` works also when the API runs in Docker: its container
 uses the server's own network.
+
+## Already running the old Postgres 17 from this folder?
+
+Postgres 18 cannot open 17's files. Copy the data over once, while 17 is still running:
+
+```bash
+docker exec drive-postgres pg_dumpall -U postgres > drive-backup.sql   # 1. save everything
+docker compose down && mv data data-17                                 # 2. keep the old files aside
+docker compose up -d                                                   # 3. start Postgres 18 (empty)
+docker exec -i drive-postgres psql -U postgres < drive-backup.sql      # 4. load the data back
+```
+
+Check Drive works, then delete `data-17` and `drive-backup.sql`.
 
 ## Data
 

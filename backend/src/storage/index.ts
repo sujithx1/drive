@@ -109,5 +109,5 @@ export const storage: Storage = env.S3_ENDPOINT ? s3Storage() : localStorage(env
 /** A new key for an uploaded file: yyyy/mm/<uuid>. */
 export const newStorageKey = () => {
   const d = new Date();
-  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}`;
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${Bun.randomUUIDv7()}`;
 };

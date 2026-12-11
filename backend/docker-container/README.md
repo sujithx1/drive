@@ -5,7 +5,7 @@ why Drive uses it, when to skip it), a `docker-compose.yml` and a `.env.example`
 
 | Folder | What | When you need it |
 |---|---|---|
-| [`postgres/`](postgres/README.md) | Postgres 17 on port 5433 | You have no Postgres on your computer or server |
+| [`postgres/`](postgres/README.md) | Postgres 18 on port 5433 | You have no Postgres on your computer or server |
 | [`seaweedfs/`](seaweedfs/README.md) | SeaweedFS (S3) on port 8333 | Files should live outside the API machine, or several API containers share files. Without it, files go to `backend/data/files` |
 | [`clamav/`](clamav/README.md) | ClamAV virus scanner on port 3310 | Uploads should be scanned for viruses. Without it, nothing is scanned |
 

@@ -45,7 +45,7 @@ export async function startChunked(input: { name: string; size: number; type: st
   if (input.parentId) await requireNode(input.parentId, user, ROLE.editor);
   if (input.size > (await quotaLeft(user))) throw new AppError(413, 'STORAGE_FULL', 'Your storage is full. Delete files (and empty the trash) or ask an admin for more space.');
   const s: Session = {
-    id: crypto.randomUUID(),
+    id: Bun.randomUUIDv7(),
     userId: user.id,
     name: cleanName(input.name),
     size: input.size,

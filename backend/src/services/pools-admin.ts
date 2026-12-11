@@ -41,7 +41,7 @@ export async function addPool(input: { name: string; kind: 'local' | 's3'; dir?:
   if (input.kind === 'local' && !config.dir) throw badRequest('Enter the folder for this pool');
   if (input.kind === 's3' && (!('endpoint' in config) || !config.endpoint || !config.bucket)) throw badRequest('Enter the S3 address and bucket');
   const s = storageFromConfig(input.kind, config);
-  const probe = `.drive-pool-check-${crypto.randomUUID()}`;
+  const probe = `.drive-pool-check-${Bun.randomUUIDv7()}`;
   try {
     await s.put(probe, new Response('ok').body!, 'text/plain');
     const back = s.get(probe);

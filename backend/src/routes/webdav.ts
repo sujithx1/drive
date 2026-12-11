@@ -167,7 +167,7 @@ webdav.on(['OPTIONS', 'PROPFIND', 'PROPPATCH', 'GET', 'HEAD', 'PUT', 'DELETE', '
     }
 
     if (method === 'LOCK') {
-      const token = `opaquelocktoken:${crypto.randomUUID()}`;
+      const token = `opaquelocktoken:${Bun.randomUUIDv7()}`;
       return new Response(
         `<?xml version="1.0" encoding="utf-8"?><d:prop xmlns:d="DAV:"><d:lockdiscovery><d:activelock><d:locktype><d:write/></d:locktype><d:lockscope><d:exclusive/></d:lockscope><d:depth>0</d:depth><d:timeout>Second-3600</d:timeout><d:locktoken><d:href>${token}</d:href></d:locktoken></d:activelock></d:lockdiscovery></d:prop>`,
         { status: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Lock-Token': `<${token}>` } },
