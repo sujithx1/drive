@@ -8,6 +8,7 @@ import * as previews from '../services/previews';
 import { AppError, badRequest, ok } from '../utils/response';
 import { audit } from '../services/audit';
 import { parseBody } from '../utils/validate';
+import { apiBase } from '../utils/public-url';
 
 export const driveRoutes = new Hono();
 
@@ -15,18 +16,14 @@ const views = ['my', 'shared', 'recent', 'starred', 'trash'] as const;
 
 /** Images in a list get a short-lived URL, so the grid can show thumbnails without extra calls. */
 const IMAGE = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/;
-function withThumbs<T extends { id: string; type: string; mimeType: string | null }>(apiBase: string, items: T[]) {
-  return items.map((i) => (i.type === 'file' && IMAGE.test(i.mimeType ?? '') ? { ...i, previewUrl: `${apiBase}/files/${i.id}?t=${fileToken(i.id)}` } : i));
+function withThumbs<T extends { id: string; type: string; mimeType: string | null }>(base: string, items: T[]) {
+  return items.map((i) => (i.type === 'file' && IMAGE.test(i.mimeType ?? '') ? { ...i, previewUrl: `${base}/files/${i.id}?t=${fileToken(i.id)}` } : i));
 }
-const apiBaseOf = (url: string) => {
-  const u = new URL(url);
-  return `${u.origin}${u.pathname.replace(/\/drive\/.*$/, '')}`;
-};
 
 /** A list: one of the views, or the inside of a folder (?folder=<id>). */
 driveRoutes.get('/drive/list', async (c) => {
   const folder = c.req.query('folder');
-  const base = apiBaseOf(c.req.url);
+  const base = apiBase(c);
   if (folder) {
     const r = await drive.listFolder(folder, c.get('user'));
     return ok(c, { ...r, items: withThumbs(base, r.items) });
@@ -38,7 +35,7 @@ driveRoutes.get('/drive/list', async (c) => {
 
 driveRoutes.get('/drive/search', async (c) => {
   const q = (c.req.query('q') ?? '').trim();
-  return ok(c, q.length < 2 ? [] : withThumbs(apiBaseOf(c.req.url), await drive.search(q, c.get('user'))));
+  return ok(c, q.length < 2 ? [] : withThumbs(apiBase(c), await drive.search(q, c.get('user'))));
 });
 
 driveRoutes.get('/drive/usage', async (c) => ok(c, await drive.usage(c.get('user'))));
@@ -48,7 +45,7 @@ driveRoutes.get('/drive/nodes/:id/preview', async (c) => ok(c, await previews.pr
 
 driveRoutes.get('/drive/nodes/:id', async (c) => {
   const d = await drive.itemDetails(c.req.param('id'), c.get('user'));
-  return ok(c, { ...d, item: withThumbs(apiBaseOf(c.req.url), [d.item])[0] });
+  return ok(c, { ...d, item: withThumbs(apiBase(c), [d.item])[0] });
 });
 
 const folderBody = z.object({ name: z.string().min(1).max(200), parentId: z.string().uuid().nullish() });
@@ -105,7 +102,7 @@ driveRoutes.post('/drive/zip', async (c) => {
   const entries = await drive.zipEntries(ids, c.get('user'));
   if (!entries.length) throw badRequest('There are no files in what you chose');
   for (const id of ids) await audit(c, 'download', id, { zip: true, files: entries.length });
-  return ok(c, { url: `${apiBaseOf(c.req.url)}/files/zip/${zipToken(ids, c.get('user').id)}`, files: entries.length });
+  return ok(c, { url: `${apiBase(c)}/files/zip/${zipToken(ids, c.get('user').id)}`, files: entries.length });
 });
 
 /**
@@ -201,7 +198,7 @@ driveRoutes.get('/drive/nodes/:id/link', async (c) => {
   await drive.recordOpen(id, user);
   const purpose = c.req.query('purpose') === 'download' && caps.download ? 'download' : 'view';
   await audit(c, purpose, id);
-  const base = `${apiBaseOf(c.req.url)}/files/${id}`;
+  const base = `${apiBase(c)}/files/${id}`;
   const watermark = !node.vaultId && (!caps.download || user.personal)
     ? { name: user.name, contact: user.phone ?? user.email ?? '', code: `${id.slice(0, 4)}-${user.id.slice(0, 4)}`.toUpperCase() }
     : null;

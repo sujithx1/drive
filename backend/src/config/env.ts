@@ -11,6 +11,8 @@ const schema = z.object({
   /** MDS auth API base including /api/v1. */
   MDS_AUTH_URL: z.string().default('https://dev-api.mgdh.in/order/api/v1/auth'),
   AUTH_CLIENT_ID: z.string().default('drive'),
+  /** The API's public address behind a proxy (e.g. https://dev-api.mgdh.in/drive). Empty = from the proxy's headers. */
+  PUBLIC_API_URL: z.string().default(''),
   BOOTSTRAP_ADMIN_PHONES: z.string().default(''),
   /** A validated MDS session is trusted this long before asking MDS again. */
   SESSION_CACHE_SECONDS: z.coerce.number().default(300),

@@ -90,6 +90,7 @@ Open http://localhost:4900 and sign in with MDS. Put your mobile number in `BOOT
 | `MDS_AUTH_URL` | MDS auth API base, including `/api/v1` |
 | `AUTH_CLIENT_ID` | This app's client name in MDS auth |
 | `BOOTSTRAP_ADMIN_PHONES` | Phones that become admin on sign-in (comma separated) |
+| `PUBLIC_API_URL` | The API's public address behind a proxy on a sub-path, e.g. `https://dev-api.mgdh.in/drive`. Empty = from the proxy's `X-Forwarded-Proto/Host/Prefix` headers |
 | `SESSION_CACHE_SECONDS`, `SESSION_GRACE_MINUTES` | A checked MDS sign-in is trusted 300 s; if MDS is down, sign-ins checked within 30 min keep working |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Optional Redis for that sign-in cache (port 6379 by default, password optional). Empty host = memory |
 | `LOCAL_STORAGE_DIR` | Where files go when `S3_ENDPOINT` is empty |

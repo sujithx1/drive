@@ -5,6 +5,7 @@ import { audit } from '../services/audit';
 import { createLink, listLinks, openLink, revokeLink } from '../services/external';
 import { ok } from '../utils/response';
 import { parseBody } from '../utils/validate';
+import { apiBase } from '../utils/public-url';
 
 /** External view links, for signed-in people (create, list, revoke). */
 export const linkRoutes = new Hono();
@@ -34,8 +35,7 @@ publicRoutes.post('/public/links/:token', async (c) => {
   const { email } = await parseBody(c, z.object({ email: z.string().max(200).optional() }));
   const { link, node } = await openLink(c.req.param('token'), email);
   await audit(c, 'link_open', node.id, { linkId: link.id, label: link.label, email: email ?? null }, null);
-  const u = new URL(c.req.url);
-  const base = `${u.origin}${u.pathname.replace(/\/public\/.*$/, '')}`;
+  const base = apiBase(c);
   return ok(c, {
     name: node.name,
     mimeType: node.mimeType,

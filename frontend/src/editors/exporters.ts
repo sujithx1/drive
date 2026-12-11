@@ -44,7 +44,9 @@ export async function openAsSpreadsheet(item: Item): Promise<string> {
 
   const link = await api.link(item.id, 'download');
   if (!link.downloadUrl) throw new Error('Not allowed by policy: you may not download this file');
-  const data = await (await fetch(link.downloadUrl)).arrayBuffer();
+  const res = await fetch(link.downloadUrl).catch(() => null);
+  if (!res?.ok) throw new Error(`The file could not be downloaded${res ? ` (${res.status})` : ''}. Try again; if it keeps failing, tell an admin.`);
+  const data = await res.arrayBuffer();
   const { fileToWorkbook } = await import('./sheet-io');
   const book = await fileToWorkbook(data, item.name);
   const node = await api.createSheet(book.name ?? item.name, item.parentId, { ...book, custom: { sourceFileId: item.id } });
