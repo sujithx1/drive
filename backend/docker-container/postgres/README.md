@@ -34,8 +34,8 @@ changing `.env` later does not change it.
 |---|---|
 | `POSTGRES_PASSWORD=postgres` | `DATABASE_URL=postgres://postgres:postgres@localhost:5433/drive` |
 
-Use the same password in both. If the API runs in Docker, use `host.docker.internal` instead of
-`localhost` in `DATABASE_URL`.
+Use the same password in both. `localhost` works also when the API runs in Docker: its container
+uses the server's own network.
 
 ## Data
 

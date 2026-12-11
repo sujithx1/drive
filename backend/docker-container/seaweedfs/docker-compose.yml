@@ -12,7 +12,7 @@
 # It starts one small SeaweedFS ("weed mini") with only the S3 gateway on port 8333 and creates
 # the bucket "drive". Port 8333 taken? Start with S3_PORT=8334 docker compose up -d
 # and use that port in S3_ENDPOINT. Matching backend/.env lines:
-#   S3_ENDPOINT=http://localhost:8333        (from the API container: http://host.docker.internal:8333)
+#   S3_ENDPOINT=http://localhost:8333        (the same from the API container: it uses the server's network)
 #   S3_BUCKET=drive
 #   S3_ACCESS_KEY=drive
 #   S3_SECRET_KEY=drive-local-key

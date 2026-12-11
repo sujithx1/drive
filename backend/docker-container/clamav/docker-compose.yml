@@ -11,7 +11,7 @@
 #   docker compose down      # stop
 #
 # Matching backend/.env lines:
-#   CLAMAV_HOST=localhost      (from the API container: host.docker.internal)
+#   CLAMAV_HOST=localhost      (the same from the API container: it uses the server's network)
 #   CLAMAV_PORT=3310
 #   CLAMAV_MAX_MB=100          (bigger files are skipped; raise StreamMaxLength below with it)
 #

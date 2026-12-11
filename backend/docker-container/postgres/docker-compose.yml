@@ -10,7 +10,7 @@
 #
 # Matching backend/.env line:
 #   DATABASE_URL=postgres://postgres:postgres@localhost:5433/drive
-# (from the API container: postgres://postgres:postgres@host.docker.internal:5433/drive)
+# (the same from the API container: it uses the server's network)
 #
 # The password is a local default. On a real server, change POSTGRES_PASSWORD (and DATABASE_URL)
 # before the first start, or keep the port bound to 127.0.0.1 as below.

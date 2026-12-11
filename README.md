@@ -106,8 +106,10 @@ Web app (`frontend/.env`): `VITE_API_URL`. Empty = this page's host on port 4800
 The backend has the only compose file needed, `backend/docker-compose.yml`. It builds the API, runs migrations on start, and keeps `backend/data` (files and upload pieces).
 
 ```bash
-cd backend && docker compose up -d --build
+cd backend && ./deploy.sh
 ```
+
+`deploy.sh` pulls the latest code (fast-forward only), rebuilds and restarts the API, and waits until it is healthy; if it is not, it prints the last log lines. `./deploy.sh --no-pull` deploys the code already there. It never touches `.env` or `data/`. (By hand: `docker compose up -d --build`.)
 
 The web app is static files. Build it and host `frontend/dist` anywhere (Nginx, Cloudflare Pages). Set `VITE_API_URL` to the API address before building:
 

@@ -46,7 +46,8 @@ The first start downloads the virus list and takes a few minutes before it answe
 | `CLAMAV_MAX_MB=100` | `CLAMAV_MAX_MB=100` |
 
 Keep `CLAMAV_MAX_MB` the same on both sides: if the API sends a bigger file than ClamAV accepts,
-the scan fails. If the API runs in Docker, use `CLAMAV_HOST=host.docker.internal`.
+the scan fails. `localhost` works also when the API runs in Docker: its container uses the
+server's own network.
 
 ## Data
 

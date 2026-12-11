@@ -44,8 +44,8 @@ It creates the bucket `drive` on start.
 | `S3_PORT=8333` | `S3_ENDPOINT=http://localhost:8333` |
 | | `S3_BUCKET=drive` |
 
-The keys must be the same on both sides, or the API cannot save files. If the API runs in Docker,
-use `http://host.docker.internal:8333` as `S3_ENDPOINT`.
+The keys must be the same on both sides, or the API cannot save files. `localhost` works also
+when the API runs in Docker: its container uses the server's own network. Write the `http://`.
 
 ## Good to know
 
