@@ -3,7 +3,10 @@ import { z } from 'zod';
 const schema = z.object({
   PORT: z.coerce.number().default(4800),
   NODE_ENV: z.string().default('development'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required (see .env.example)'),
+  DATABASE_URL: z
+    .string()
+    .min(1, 'DATABASE_URL is required (see .env.example)')
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must look like postgres://user:password@host:5432/drive'),
 
   /** MDS auth API base including /api/v1. */
   MDS_AUTH_URL: z.string().default('https://dev-api.mgdh.in/order/api/v1/auth'),

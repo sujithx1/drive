@@ -2,6 +2,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
+import { dbFailureHint, describeDb } from '../src/db/describe';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -10,11 +11,16 @@ if (!url) {
 }
 
 async function ensureDatabase(target: string) {
-  const u = new URL(target);
+  let u: URL;
+  try {
+    u = new URL(target);
+  } catch {
+    return; // the connection below reports the bad address
+  }
   const name = decodeURIComponent(u.pathname.slice(1));
   if (!name || !/^[\w-]+$/.test(name)) return;
   u.pathname = '/postgres';
-  const admin = postgres(u.toString(), { max: 1, onnotice: () => {} });
+  const admin = postgres(u.toString(), { max: 1, onnotice: () => {}, connect_timeout: 15 });
   try {
     const rows = await admin`select 1 from pg_database where datname = ${name}`;
     if (rows.length === 0) {
@@ -28,8 +34,19 @@ async function ensureDatabase(target: string) {
   }
 }
 
+if (!/^postgres(ql)?:\/\//.test(url)) {
+  console.error('Database not connected: DATABASE_URL must look like postgres://user:password@host:5432/drive');
+  process.exit(1);
+}
 await ensureDatabase(url);
-const client = postgres(url, { max: 1, onnotice: () => {} });
+const client = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 15 });
+try {
+  await client`select 1`;
+} catch (e) {
+  console.error(`Database not connected (${describeDb(url)}): ${dbFailureHint(url, e)}`);
+  await client.end({ timeout: 1 }).catch(() => {});
+  process.exit(1);
+}
 await migrate(drizzle(client), { migrationsFolder: new URL('../drizzle', import.meta.url).pathname });
 await client.end();
-console.log('Database is up to date');
+console.log('Database migrations up to date');

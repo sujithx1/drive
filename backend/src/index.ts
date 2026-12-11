@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
 import { env } from './config/env';
 import { pg } from './db';
+import { dbFailureHint, describeDb } from './db/describe';
 import { adminConfirmGate, authMiddleware, SESSION_HEADER } from './middlewares/auth';
 import { authRoutes } from './routes/auth';
 import { driveRoutes } from './routes/drive';
@@ -87,6 +88,10 @@ if (import.meta.main) {
   setInterval(() => void sweepChunked().catch(() => {}), 60 * 60_000);
   setInterval(() => void deliverDue(), 15_000);
   void resumePendingScans().catch((e) => console.error('scan resume failed', e));
+  // Say which database this is and whether it answers (the password is never printed).
+  pg`select 1`
+    .then(() => console.log(`Database connected (${describeDb(env.DATABASE_URL)})`))
+    .catch((e) => console.error(`Database not connected (${describeDb(env.DATABASE_URL)}): ${dbFailureHint(env.DATABASE_URL, e)}`));
   console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR}; virus scan: ${scannerOn() ? `${env.CLAMAV_HOST}:${env.CLAMAV_PORT}` : 'off'})`);
 }
 
