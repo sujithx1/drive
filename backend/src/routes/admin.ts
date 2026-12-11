@@ -277,7 +277,7 @@ adminRoutes.post('/admin/verify', async (c) => {
   const user = c.get('user');
   const token = credentialOf(c);
   if (!token || !user.sessionId) throw new AppError(403, 'ADMIN_CONFIRM_BROWSER', 'Admin changes need a sign-in in the browser');
-  forgetSession(token);
+  await forgetSession(token);
   let r;
   try {
     r = await validateMdsSession(token);

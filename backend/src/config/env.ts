@@ -16,6 +16,10 @@ const schema = z.object({
   SESSION_CACHE_SECONDS: z.coerce.number().default(300),
   /** If MDS can't be reached, sessions validated within this window keep working. */
   SESSION_GRACE_MINUTES: z.coerce.number().default(30),
+  /** Redis for the MDS sign-in cache. Empty host = memory (one container, lost on restart). */
+  REDIS_HOST: z.string().default(''),
+  REDIS_PORT: z.coerce.number().default(6379),
+  REDIS_PASSWORD: z.string().default(''),
 
   /** Empty = files are kept on this computer in LOCAL_STORAGE_DIR. */
   S3_ENDPOINT: z.string().default(''),

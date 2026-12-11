@@ -30,7 +30,7 @@ authRoutes.post('/auth/session', async (c) => {
   const token = credentialOf(c);
   if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in');
   const body = (await c.req.json().catch(() => ({}))) as { personal?: unknown };
-  forgetSession(token);
+  await forgetSession(token);
   const user = await localUserFor(await mdsUserFor(token), { signIn: true });
   const [old] = await db.select().from(sessions).where(eq(sessions.sessionHash, hashSession(token)));
   if (old?.revokedAt) {
@@ -50,7 +50,7 @@ authRoutes.post('/auth/logout', async (c) => {
   const token = credentialOf(c);
   let ssoEnded = false;
   if (token) {
-    forgetSession(token);
+    await forgetSession(token);
     const [row] = await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.sessionHash, hashSession(token))).returning();
     if (row) {
       const [u] = await db.select().from(users).where(eq(users.id, row.userId));

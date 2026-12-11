@@ -5,6 +5,7 @@ import { logger } from 'hono/logger';
 import { env } from './config/env';
 import { pg } from './db';
 import { dbFailureHint, describeDb } from './db/describe';
+import { sessionCacheKind } from './auth/session-cache';
 import { adminConfirmGate, authMiddleware, SESSION_HEADER } from './middlewares/auth';
 import { authRoutes } from './routes/auth';
 import { driveRoutes } from './routes/drive';
@@ -92,7 +93,7 @@ if (import.meta.main) {
   pg`select 1`
     .then(() => console.log(`Database connected (${describeDb(env.DATABASE_URL)})`))
     .catch((e) => console.error(`Database not connected (${describeDb(env.DATABASE_URL)}): ${dbFailureHint(env.DATABASE_URL, e)}`));
-  console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR}; virus scan: ${scannerOn() ? `${env.CLAMAV_HOST}:${env.CLAMAV_PORT}` : 'off'})`);
+  console.log(`Drive API on :${env.PORT} (files: ${storage.kind === 's3' ? `S3 ${env.S3_ENDPOINT}` : env.LOCAL_STORAGE_DIR}; virus scan: ${scannerOn() ? `${env.CLAMAV_HOST}:${env.CLAMAV_PORT}` : 'off'}; sign-in cache: ${sessionCacheKind()})`);
 }
 
 export default import.meta.main
